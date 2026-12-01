@@ -7,3 +7,6 @@ playwright-report
 .DS_Store
 AGENTS.md
 CONTINUITY.md
+
+# Local Project OS records
+.agents/
