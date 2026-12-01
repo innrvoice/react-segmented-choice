@@ -1,0 +1,240 @@
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -137,32 +137,32 @@
+     z.literal("gitlab_enterprise"),
+     z.literal("bitbucket_server")
+   ],
+-  { invalid_type_error: "`gitService` must be a valid git service." }
++  { error: "`gitService` must be a valid git service." }
+ );
+ const UploadOverridesSchema = z.object({
+   branch: z.string({
+-    invalid_type_error: "`branch` must be a string."
++    error: "`branch` must be a string."
+   }).optional(),
+   build: z.string({
+-    invalid_type_error: "`build` must be a string."
++    error: "`build` must be a string."
+   }).optional(),
+   compareSha: z.string({
+-    invalid_type_error: "`compareSha` must be a string."
++    error: "`compareSha` must be a string."
+   }).optional(),
+   pr: z.string({
+-    invalid_type_error: "`pr` must be a string."
++    error: "`pr` must be a string."
+   }).optional(),
+   sha: z.string({
+-    invalid_type_error: "`sha` must be a string."
++    error: "`sha` must be a string."
+   }).optional(),
+   slug: z.string({
+-    invalid_type_error: "`slug` must be a string."
++    error: "`slug` must be a string."
+   }).optional()
+ });
+ const OIDCSchema = z.object(
+   {
+     useGitHubOIDC: z.boolean({
+-      invalid_type_error: "`useGitHubOIDC` must be a boolean."
++      error: "`useGitHubOIDC` must be a boolean."
+     }).default(false),
+     /**
+      * Following along with how we handle this in our GH Action.
+@@ -170,40 +170,41 @@
+      * See: https://github.com/codecov/codecov-action/blob/main/src/buildExec.ts#L53-L58
+      */
+     gitHubOIDCTokenAudience: z.string({
+-      invalid_type_error: "`gitHubOIDCTokenAudience` must be a string."
++      error: "`gitHubOIDCTokenAudience` must be a string."
+     }).optional().default("https://codecov.io")
+   },
+-  { invalid_type_error: "`oidc` must be an object." }
++  { error: "`oidc` must be an object." }
+ );
+ const optionsSchemaFactory = (options) => z.object({
+   apiUrl: z.string({
+-    invalid_type_error: "`apiUrl` must be a string."
++    error: "`apiUrl` must be a string."
+   }).url({
+     message: `apiUrl: \`${options?.apiUrl}\` is not a valid URL.`
+   }).default(DEFAULT_API_URL),
+   bundleName: z.string({
+-    invalid_type_error: "`bundleName` must be a string.",
+-    required_error: "`bundleName` is required for uploading bundle analysis information."
++    error: (issue) => issue.input === undefined
++      ? "`bundleName` is required for uploading bundle analysis information."
++      : "`bundleName` must be a string."
+   }).regex(validBundleName, {
+     message: `bundleName: \`${options?.bundleName}\` does not match format: \`/^[wd_:/@.{}[]$-]+$/\`.`
+   }),
+   dryRun: z.boolean({
+-    invalid_type_error: "`dryRun` must be a boolean."
++    error: "`dryRun` must be a boolean."
+   }).default(false),
+   retryCount: z.number({
+-    invalid_type_error: "`retryCount` must be a number."
++    error: "`retryCount` must be a number."
+   }).positive({
+     message: "`retryCount` must be a positive number."
+   }).int({
+     message: "`retryCount` must be an integer."
+   }).default(3),
+   enableBundleAnalysis: z.boolean({
+-    invalid_type_error: "`enableBundleAnalysis` must be a boolean."
++    error: "`enableBundleAnalysis` must be a boolean."
+   }).default(false),
+-  uploadToken: z.string({ invalid_type_error: "`uploadToken` must be a string." }).optional(),
++  uploadToken: z.string({ error: "`uploadToken` must be a string." }).optional(),
+   uploadOverrides: UploadOverridesSchema.optional(),
+   debug: z.boolean({
+-    invalid_type_error: "`debug` must be a boolean."
++    error: "`debug` must be a boolean."
+   }).default(false),
+   /**
+    * Using an enum here, as custom error messages for union types seem to be broken currently.
+@@ -219,11 +220,11 @@
+       "gitlab_enterprise",
+       "bitbucket_server"
+     ],
+-    { invalid_type_error: "`gitService` must be a valid git service." }
++    { error: "`gitService` must be a valid git service." }
+   ).optional(),
+   oidc: OIDCSchema.optional(),
+   telemetry: z.boolean({
+-    invalid_type_error: "`telemetry` must be a boolean."
++    error: "`telemetry` must be a boolean."
+   }).default(true)
+ });
+ const normalizeOptions = (userOptions) => {
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -159,32 +159,32 @@
+     zod.z.literal("gitlab_enterprise"),
+     zod.z.literal("bitbucket_server")
+   ],
+-  { invalid_type_error: "`gitService` must be a valid git service." }
++  { error: "`gitService` must be a valid git service." }
+ );
+ const UploadOverridesSchema = zod.z.object({
+   branch: zod.z.string({
+-    invalid_type_error: "`branch` must be a string."
++    error: "`branch` must be a string."
+   }).optional(),
+   build: zod.z.string({
+-    invalid_type_error: "`build` must be a string."
++    error: "`build` must be a string."
+   }).optional(),
+   compareSha: zod.z.string({
+-    invalid_type_error: "`compareSha` must be a string."
++    error: "`compareSha` must be a string."
+   }).optional(),
+   pr: zod.z.string({
+-    invalid_type_error: "`pr` must be a string."
++    error: "`pr` must be a string."
+   }).optional(),
+   sha: zod.z.string({
+-    invalid_type_error: "`sha` must be a string."
++    error: "`sha` must be a string."
+   }).optional(),
+   slug: zod.z.string({
+-    invalid_type_error: "`slug` must be a string."
++    error: "`slug` must be a string."
+   }).optional()
+ });
+ const OIDCSchema = zod.z.object(
+   {
+     useGitHubOIDC: zod.z.boolean({
+-      invalid_type_error: "`useGitHubOIDC` must be a boolean."
++      error: "`useGitHubOIDC` must be a boolean."
+     }).default(false),
+     /**
+      * Following along with how we handle this in our GH Action.
+@@ -192,40 +192,41 @@
+      * See: https://github.com/codecov/codecov-action/blob/main/src/buildExec.ts#L53-L58
+      */
+     gitHubOIDCTokenAudience: zod.z.string({
+-      invalid_type_error: "`gitHubOIDCTokenAudience` must be a string."
++      error: "`gitHubOIDCTokenAudience` must be a string."
+     }).optional().default("https://codecov.io")
+   },
+-  { invalid_type_error: "`oidc` must be an object." }
++  { error: "`oidc` must be an object." }
+ );
+ const optionsSchemaFactory = (options) => zod.z.object({
+   apiUrl: zod.z.string({
+-    invalid_type_error: "`apiUrl` must be a string."
++    error: "`apiUrl` must be a string."
+   }).url({
+     message: `apiUrl: \`${options?.apiUrl}\` is not a valid URL.`
+   }).default(DEFAULT_API_URL),
+   bundleName: zod.z.string({
+-    invalid_type_error: "`bundleName` must be a string.",
+-    required_error: "`bundleName` is required for uploading bundle analysis information."
++    error: (issue) => issue.input === undefined
++      ? "`bundleName` is required for uploading bundle analysis information."
++      : "`bundleName` must be a string."
+   }).regex(validBundleName, {
+     message: `bundleName: \`${options?.bundleName}\` does not match format: \`/^[wd_:/@.{}[]$-]+$/\`.`
+   }),
+   dryRun: zod.z.boolean({
+-    invalid_type_error: "`dryRun` must be a boolean."
++    error: "`dryRun` must be a boolean."
+   }).default(false),
+   retryCount: zod.z.number({
+-    invalid_type_error: "`retryCount` must be a number."
++    error: "`retryCount` must be a number."
+   }).positive({
+     message: "`retryCount` must be a positive number."
+   }).int({
+     message: "`retryCount` must be an integer."
+   }).default(3),
+   enableBundleAnalysis: zod.z.boolean({
+-    invalid_type_error: "`enableBundleAnalysis` must be a boolean."
++    error: "`enableBundleAnalysis` must be a boolean."
+   }).default(false),
+-  uploadToken: zod.z.string({ invalid_type_error: "`uploadToken` must be a string." }).optional(),
++  uploadToken: zod.z.string({ error: "`uploadToken` must be a string." }).optional(),
+   uploadOverrides: UploadOverridesSchema.optional(),
+   debug: zod.z.boolean({
+-    invalid_type_error: "`debug` must be a boolean."
++    error: "`debug` must be a boolean."
+   }).default(false),
+   /**
+    * Using an enum here, as custom error messages for union types seem to be broken currently.
+@@ -241,11 +242,11 @@
+       "gitlab_enterprise",
+       "bitbucket_server"
+     ],
+-    { invalid_type_error: "`gitService` must be a valid git service." }
++    { error: "`gitService` must be a valid git service." }
+   ).optional(),
+   oidc: OIDCSchema.optional(),
+   telemetry: zod.z.boolean({
+-    invalid_type_error: "`telemetry` must be a boolean."
++    error: "`telemetry` must be a boolean."
+   }).default(true)
+ });
+ const normalizeOptions = (userOptions) => {
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -1,7 +1,7 @@
+ import { Client, Scope } from '@sentry/core';
+ export { Client as SentryClient, Scope as SentryScope } from '@sentry/core';
+ import { UnpluginContextMeta, UnpluginOptions } from 'unplugin';
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ 
+ type NormalizedOptions = z.infer<ReturnType<typeof optionsSchemaFactory>> & Options;
+ type ValidGitService = z.infer<typeof ValidGitServiceSchema>;
+--- a/dist/index.d.cts
++++ b/dist/index.d.cts
+@@ -1,7 +1,7 @@
+ import { Client, Scope } from '@sentry/core';
+ export { Client as SentryClient, Scope as SentryScope } from '@sentry/core';
+ import { UnpluginContextMeta, UnpluginOptions } from 'unplugin';
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ 
+ type NormalizedOptions = z.infer<ReturnType<typeof optionsSchemaFactory>> & Options;
+ type ValidGitService = z.infer<typeof ValidGitServiceSchema>;
