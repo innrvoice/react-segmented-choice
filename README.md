@@ -13,6 +13,8 @@
 
 `react-segmented-choice` is a React segmented control component for web apps that need accessible single-choice UI without falling back to styled tabs.
 
+[Try the interactive examples](https://segmentedchoice.visiofutura.com/#showcase-title) or [follow the Quick Start](https://segmentedchoice.visiofutura.com/docs#quick-start).
+
 It keeps the boring parts in place: HTML radio inputs, labelled radio-group semantics, keyboard behavior, form-friendly state and drag-to-select. From there, you can shape the same component into segmented buttons, sliding pill switches, toolbar controls, option pickers, tab-like UI or compact mode selectors with a sliding indicator, CSS variables and measured geometry.
 
 Typical use cases:
