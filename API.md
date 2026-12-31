@@ -712,8 +712,8 @@ Use `clone-active` when the moving overlay should carry the active option conten
 
 ```tsx
 <SegmentedChoice
-  ariaLabel="Theme"
-  defaultValue="system"
+  ariaLabel="Report range"
+  defaultValue="week"
   className="my-choice"
   options={[
     { value: 'day', label: 'Day' },
