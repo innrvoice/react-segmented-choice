@@ -18,13 +18,8 @@ export function useControllableValue<T extends SegmentedChoiceValue>({
 }) {
   const isControlled = value !== undefined;
   const wasControlledRef = useRef(isControlled);
-  const [uncontrolledValue, setUncontrolledValue] = useState<T | undefined>(() => {
-    if (isValueSelectable(defaultValue)) {
-      return defaultValue;
-    }
-
-    return fallbackValue;
-  });
+  const resetTarget = isValueSelectable(defaultValue) ? defaultValue : fallbackValue;
+  const [uncontrolledValue, setUncontrolledValue] = useState<T | undefined>(resetTarget);
 
   useEffect(() => {
     if (wasControlledRef.current !== isControlled) {
@@ -54,8 +49,8 @@ export function useControllableValue<T extends SegmentedChoiceValue>({
       return;
     }
 
-    setUncontrolledValue(isValueSelectable(defaultValue) ? defaultValue : fallbackValue);
-  }, [defaultValue, fallbackValue, isControlled, isValueSelectable]);
+    setUncontrolledValue(resetTarget);
+  }, [isControlled, resetTarget]);
 
   const commitValue = useCallback(
     (nextValue: T) => {
@@ -76,6 +71,7 @@ export function useControllableValue<T extends SegmentedChoiceValue>({
     currentValue: isValueSelectable(currentValue) ? currentValue : undefined,
     commitValue,
     isControlled,
+    resetTarget,
     resetValue,
   };
 }

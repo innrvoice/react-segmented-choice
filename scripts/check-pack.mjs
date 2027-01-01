@@ -38,17 +38,18 @@ const requiredPaths = [
   'lib/index.js',
   'lib/index.d.ts',
   'lib/index.umd.js',
+  'lib/style.css',
+  'LICENSE',
   'package.json',
   'README.md',
+  'CHANGELOG.md',
 ];
 
 const missingRequired = requiredPaths.filter(path => !filePaths.has(path));
-const hasEmittedCss = Array.from(filePaths).some(
-  path => path.startsWith('lib/') && path.endsWith('.css')
-);
-
-if (!hasEmittedCss) {
-  missingRequired.push('lib/*.css');
+const unexpected = [...filePaths].filter(path => !requiredPaths.includes(path));
+if (unexpected.length > 0) {
+  console.error('Pack check failed. Unexpected files:', unexpected);
+  process.exit(1);
 }
 
 if (missingRequired.length > 0) {

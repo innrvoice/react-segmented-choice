@@ -2123,17 +2123,20 @@ export function registerSegmentedChoiceBehaviorSuite() {
     ).toBe('pointer');
   });
 
-  it('sets touch-action none while list drag is enabled', () => {
+  it.each([
+    ['horizontal', 'pan-y pinch-zoom'],
+    ['vertical', 'pan-x pinch-zoom'],
+  ] as const)('allows cross-axis scrolling and zoom during %s drag', (orientation, action) => {
     const { container } = render(
-      <SegmentedChoice ariaLabel="Range" defaultValue="day" options={baseOptions} />
+      <SegmentedChoice ariaLabel="Range" orientation={orientation} options={baseOptions} />
     );
 
     expect(
       getCssVar(container.querySelector('.rsc-root') as HTMLDivElement, '--_rsc-list-touch-action')
-    ).toBe('none');
+    ).toBe(action);
   });
 
-  it('keeps orientation pan behavior when draggable is false', () => {
+  it('allows all native touch gestures when draggable is false', () => {
     const { container } = render(
       <SegmentedChoice
         ariaLabel="Range"
@@ -2145,7 +2148,7 @@ export function registerSegmentedChoiceBehaviorSuite() {
 
     expect(
       getCssVar(container.querySelector('.rsc-root') as HTMLDivElement, '--_rsc-list-touch-action')
-    ).toBe('');
+    ).toBe('auto');
   });
 
   it('does not expose interactive cursors when the control is disabled', () => {

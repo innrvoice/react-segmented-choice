@@ -73,11 +73,35 @@ Field details:
 - `name?: string`: radio group name. If omitted, the component generates a stable internal name.
 - `required?: boolean`: passed to the underlying radio inputs.
 
+Resetting a form restores an uncontrolled choice to its default. A controlled choice follows the parent value, including after `form.reset()`. Set the state in `onReset` if the form should return to a specific value. Cancelling reset with `preventDefault()` preserves an uncontrolled choice. Reset itself does not call `onValueChange`.
+
+```tsx
+const [period, setPeriod] = useState('week');
+
+<form onReset={() => setPeriod('week')}>
+  <SegmentedChoice
+    ariaLabel="Report period"
+    name="period"
+    value={period}
+    onValueChange={setPeriod}
+    options={[
+      { value: 'week', label: 'Week' },
+      { value: 'month', label: 'Month' },
+    ]}
+  />
+  <button type="reset">Reset</button>
+</form>;
+```
+
 ### Interaction
 
 - `disabled?: boolean` (default: `false`): disables the whole control.
 - `draggable?: boolean` (default: `true`): enables drag-to-select behavior.
 - `loop?: boolean` (default: `true`): lets keyboard arrows wrap at the edges.
+
+The group inherits the HTML direction of its container. For right-to-left interfaces, set `dir="rtl"` on an ancestor and keep the options in logical order. Left advances and Right goes back in RTL. In LTR, Right advances and Left goes back. Down always advances, Up goes back. Home and End select the first and last enabled options in array order. All four arrow keys respect `loop`.
+
+Drag along the control to preview a choice and release to commit. A horizontal control allows vertical page scrolling and a vertical control allows horizontal scrolling. Pinch zoom remains available. A disabled `fieldset` prevents changes to its disabled radio inputs.
 
 ### Layout
 
@@ -279,6 +303,8 @@ Explicit indicator sizing is useful when the indicator should be a fixed handle 
 
 - `"smooth"` is the default and animates position and size changes.
 - `"instant"` updates position and size immediately.
+
+The bundled stylesheet respects `prefers-reduced-motion: reduce` even when the transition is set to `"smooth"`. The indicator still follows a drag directly. An explicit `"instant"` remains immediate when the system preference changes.
 
 This controls the selection indicator only. It does not delay value changes, change selection semantics or change drag preview timing.
 

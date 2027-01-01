@@ -1,7 +1,14 @@
 const warnedMessages = new Set<string>();
 
 function isDevEnvironment() {
-  return process.env.NODE_ENV !== 'production';
+  try {
+    // Keep this expression statically replaceable by the consuming bundler.
+    const mode = process.env.NODE_ENV;
+    return mode === 'development' || mode === 'test';
+  } catch {
+    // Direct script tags and native ESM can run without a Node process shim.
+    return false;
+  }
 }
 
 function warnOnce(key: string, message: string) {

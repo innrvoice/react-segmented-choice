@@ -37,6 +37,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   draggable,
   indicatorRef,
   inset,
+  isInputDisabled,
+  layoutKey,
   listRef,
   measureRefs,
   onCommitIndex,
@@ -53,6 +55,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   draggable: boolean;
   indicatorRef: React.RefObject<HTMLElement | null>;
   inset: number;
+  isInputDisabled: (index: number) => boolean;
+  layoutKey: string;
   listRef: React.RefObject<HTMLDivElement | null>;
   measureRefs: React.RefObject<Array<HTMLElement | null>>;
   onCommitIndex: (index: number) => void;
@@ -259,7 +263,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         return findNearestEnabledIndex(pointerCoordinate, getEnabledBounds());
       })();
 
-      if (Number.isNaN(clickedIndex) || clickedIndex < 0 || options[clickedIndex]?.disabled) {
+      if (isInputDisabled(clickedIndex)) {
         return;
       }
 
@@ -334,10 +338,10 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       getProjection,
       indicatorRef,
       inset,
+      isInputDisabled,
       listRef,
       measureRefs,
       optionRefs,
-      options,
       orientation,
       selectedIndex,
       selectionMode,
@@ -349,6 +353,11 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (activePointerIdRef.current !== event.pointerId) {
+        return;
+      }
+
+      if (isInputDisabled(initialIndexRef.current)) {
+        cancelDrag();
         return;
       }
 
@@ -376,12 +385,17 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         }
       }
     },
-    [getProjection, orientation]
+    [cancelDrag, getProjection, isInputDisabled, orientation]
   );
 
   const handlePointerUp = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (activePointerIdRef.current !== event.pointerId) {
+        return;
+      }
+
+      if (isInputDisabled(initialIndexRef.current)) {
+        cancelDrag();
         return;
       }
 
@@ -399,7 +413,9 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       }
     },
     [
+      cancelDrag,
       getProjection,
+      isInputDisabled,
       onCommitIndex,
       orientation,
       releaseActivePointerCapture,
@@ -466,18 +482,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
 
   useEffect(() => {
     cancelDrag();
-  }, [
-    cancelDrag,
-    centerToOption,
-    disabled,
-    draggable,
-    inset,
-    optionsSignature,
-    orientation,
-    selectionMode,
-    sizeAdjustment,
-    useRenderedIndicatorSize,
-  ]);
+  }, [cancelDrag, disabled, draggable, layoutKey, optionsSignature]);
 
   return {
     dragLayout,

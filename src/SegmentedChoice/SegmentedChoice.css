@@ -20,7 +20,7 @@
   --_rsc-default-indicator-hover-bg: #e3e5e9;
   --rsc-indicator-border-width: 0px;
   --rsc-indicator-shadow: none;
-  --rsc-focus-ring-color: rgba(0, 0, 0, 0.08);
+  --rsc-focus-ring-color: #475569;
   --rsc-font-size: 14px;
   --rsc-description-font-size: 12px;
   --rsc-label-gap: 6px;
@@ -200,6 +200,13 @@
     background-color 160ms ease,
     border-color 160ms ease,
     border-width 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rsc-root[data-rsc-indicator-transition] .rsc-indicator,
+  .rsc-root[data-dragging='true'][data-rsc-drag-previewing='true'] .rsc-indicator {
+    transition: none;
+  }
 }
 
 .rsc-root[data-rsc-indicator-motion='initial'] .rsc-indicator,
@@ -394,19 +401,11 @@
   outline-offset: 2px;
 }
 
-.rsc-root[data-rsc-selection-mode='underlay'] .rsc-option:hover .rsc-option-content {
-  outline: none;
-}
-
 .rsc-root[data-rsc-selection-mode='overlay']
   .rsc-option[data-focus-visible='true']
   .rsc-option-anchor {
   outline: 2px solid var(--rsc-focus-ring-color);
   outline-offset: 2px;
-}
-
-.rsc-root[data-rsc-selection-mode='overlay'] .rsc-option:hover .rsc-option-anchor {
-  outline: none;
 }
 
 .rsc-root[data-rsc-selection-mode='overlay']
@@ -421,19 +420,11 @@
   box-shadow: var(--rsc-indicator-shadow);
 }
 
-.rsc-root[data-rsc-selection-mode='overlay'] .rsc-indicator:hover {
-  outline: none;
-}
-
 .rsc-root[data-rsc-selection-mode='overlay'][data-rsc-indicator-style='ring']
   .rsc-indicator[data-rsc-focused='true'] {
   outline: 2px solid var(--rsc-focus-ring-color);
   outline-offset: 2px;
   box-shadow: none;
-}
-
-.rsc-root[data-rsc-selection-mode='overlay'][data-rsc-indicator-style='ring'] .rsc-indicator:hover {
-  outline: none;
 }
 
 .rsc-root[data-rsc-selection-mode='overlay'][data-dragging='true']
@@ -482,9 +473,6 @@
   line-height: var(--rsc-line-height);
   letter-spacing: var(--rsc-letter-spacing);
   color: currentColor;
-  opacity: 0.62;
-  color: color-mix(in srgb, currentColor 62%, transparent);
-  opacity: 1;
   max-inline-size: 100%;
   min-inline-size: 0;
 }
@@ -500,4 +488,23 @@
   background: transparent;
   box-shadow: none;
   border-color: transparent;
+}
+
+@media (forced-colors: active) {
+  /* Keep the selected value distinct from the outer keyboard focus ring. */
+  .rsc-option[data-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* A filled overlay paints above the label and can obscure its selection outline. */
+  .rsc-root[data-rsc-selection-mode='overlay'][data-rsc-indicator-style='fill']
+    .rsc-indicator::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid Highlight;
+    border-radius: inherit;
+    pointer-events: none;
+  }
 }

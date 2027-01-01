@@ -1,0 +1,144 @@
+import { fireEvent, render, waitFor } from '@testing-library/react';
+import React, { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { SegmentedChoice } from '../SegmentedChoice';
+import { baseOptions, getCssVar, getRadio } from './SegmentedChoice.test.shared';
+import { setElementRect, triggerResizeObservers } from './SegmentedChoice.testUtils';
+
+const track = { layout: 'center-span' } as const;
+function measure(container: HTMLElement, centers: number[], width = 48, height = 48) {
+  const list = container.querySelector('.rsc-list')!;
+  setElementRect(list, { left: 0, top: 0, width: 300, height: 64 });
+  container.querySelectorAll('.rsc-option').forEach((option, index) => {
+    setElementRect(option, { left: centers[index] - 24, top: 8, width: 48, height: 48 });
+    setElementRect(option.querySelector('.rsc-option-anchor')!, {
+      left: centers[index] - width / 2,
+      top: 32 - height / 2,
+      width,
+      height,
+    });
+  });
+}
+
+describe('SegmentedChoice layout changes', () => {
+  it.each([
+    { mode: 'overlay', indicator: { style: 'ring', borderWidth: 2 }, width: 36, height: 28 },
+    { mode: 'underlay', indicator: { inset: 2 }, width: 28, height: 20 },
+  ] as const)(
+    'settles a fixed option with a smaller $mode anchor',
+    async ({ mode, indicator, width, height }) => {
+      const { container } = render(
+        <SegmentedChoice
+          ariaLabel="Range"
+          options={baseOptions}
+          defaultValue="week"
+          geometry={{ mode, indicator, optionSize: 48, anchor: { width: 32, height: 24 }, track }}
+        />
+      );
+      const root = container.querySelector<HTMLElement>('.rsc-root')!;
+      measure(container, [24, 150, 276], 32, 24);
+      triggerResizeObservers();
+      await waitFor(() => {
+        expect(getCssVar(root, '--_rsc-indicator-width')).toBe(width + 'px');
+        expect(getCssVar(root, '--_rsc-indicator-height')).toBe(height + 'px');
+        expect(getCssVar(root, '--_rsc-indicator-opacity')).toBe('1');
+        expect(root.dataset.rscIndicatorMotion).toBeUndefined();
+      });
+    }
+  );
+
+  it('remeasures position-only distribution changes with a stable options array', async () => {
+    const props = { ariaLabel: 'Range', options: baseOptions, geometry: { track } };
+    const { container, rerender } = render(<SegmentedChoice {...props} />);
+    const root = container.querySelector<HTMLElement>('.rsc-root')!;
+    measure(container, [24, 150, 276]);
+    triggerResizeObservers();
+    await waitFor(() => expect(root.dataset.rscIndicatorMotion).toBeUndefined());
+    expect(getCssVar(root, '--_rsc-track-width')).toBe('252px');
+    measure(container, [50, 150, 250]);
+    rerender(<SegmentedChoice {...props} optionDistribution="space-around" />);
+    expect(getCssVar(root, '--_rsc-track-x')).toBe('50px');
+    expect(getCssVar(root, '--_rsc-track-width')).toBe('200px');
+    expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('26px,8px');
+  });
+
+  it('centers the new explicit size even while the rendered indicator has its previous size', async () => {
+    const control = (size: number) => (
+      <SegmentedChoice
+        ariaLabel="Range"
+        options={baseOptions}
+        defaultValue="week"
+        geometry={{ track, indicator: { size } }}
+      />
+    );
+    const { container, rerender } = render(control(36));
+    const root = container.querySelector<HTMLElement>('.rsc-root')!;
+    const indicator = container.querySelector('.rsc-indicator')!;
+    Object.defineProperties(indicator, { offsetWidth: { value: 36 }, offsetHeight: { value: 36 } });
+    measure(container, [24, 150, 276]);
+    triggerResizeObservers();
+    await waitFor(() => expect(root.dataset.rscIndicatorMotion).toBeUndefined());
+    expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('132px,14px');
+    rerender(control(52));
+    expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('124px,6px');
+  });
+
+  it('tracks a live inherited dir flip without resizing and follows physical arrow directions', async () => {
+    const { container } = render(
+      <div dir="ltr">
+        <SegmentedChoice ariaLabel="Range" options={baseOptions} geometry={{ track }} />
+      </div>
+    );
+    const root = container.querySelector<HTMLElement>('.rsc-root')!;
+    measure(container, [24, 150, 276]);
+    triggerResizeObservers();
+    await waitFor(() => expect(root.dataset.rscIndicatorMotion).toBeUndefined());
+    measure(container, [276, 150, 24]);
+    await act(async () => {
+      container.firstElementChild!.setAttribute('dir', 'rtl');
+    });
+    await waitFor(() =>
+      expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('252px,8px')
+    );
+    expect(getCssVar(root, '--_rsc-track-x')).toBe('24px');
+    expect(getCssVar(root, '--_rsc-track-width')).toBe('252px');
+    fireEvent.keyDown(getRadio('Day'), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(getRadio('Week'));
+    fireEvent.keyDown(getRadio('Week'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(getRadio('Day'));
+    fireEvent.keyDown(getRadio('Day'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(getRadio('Month'));
+    fireEvent.keyDown(getRadio('Month'), { key: 'Home' });
+    expect(document.activeElement).toBe(getRadio('Day'));
+    fireEvent.keyDown(getRadio('Day'), { key: 'End' });
+    expect(document.activeElement).toBe(getRadio('Month'));
+  });
+
+  it.each(['horizontal', 'vertical'] as const)(
+    'owns all arrow keys in %s mode with loop disabled',
+    orientation => {
+      const change = vi.fn();
+      render(
+        <SegmentedChoice
+          ariaLabel="Range"
+          orientation={orientation}
+          loop={false}
+          onValueChange={change}
+          options={[baseOptions[0], { ...baseOptions[1], disabled: true }, baseOptions[2]]}
+        />
+      );
+      const day = getRadio('Day');
+      const month = getRadio('Month');
+      expect(fireEvent.keyDown(day, { key: 'ArrowLeft' })).toBe(false);
+      expect(fireEvent.keyDown(day, { key: 'ArrowUp' })).toBe(false);
+      expect(change).not.toHaveBeenCalled();
+      fireEvent.keyDown(day, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(month);
+      expect(fireEvent.keyDown(month, { key: 'ArrowRight' })).toBe(false);
+      expect(fireEvent.keyDown(month, { key: 'ArrowDown' })).toBe(false);
+      expect(change.mock.calls).toEqual([['month']]);
+      expect(fireEvent.keyDown(month, { key: 'Tab' })).toBe(true);
+    }
+  );
+});

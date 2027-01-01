@@ -70,8 +70,8 @@ function measureTrackLayout<T extends SegmentedChoiceValue>({
     return {
       height: 0,
       visible: true,
-      width: Math.max(end - start, 0),
-      x: start,
+      width: Math.abs(end - start),
+      x: Math.min(start, end),
       y,
     } satisfies TrackLayout;
   }
@@ -90,6 +90,7 @@ function measureTrackLayout<T extends SegmentedChoiceValue>({
 }
 
 export function useTrackLayout<T extends SegmentedChoiceValue>({
+  layoutKey,
   listRef,
   measureRefs,
   optionCount,
@@ -98,6 +99,7 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
   orientation,
   trackLayout,
 }: {
+  layoutKey: string;
   listRef: React.RefObject<HTMLDivElement | null>;
   measureRefs: React.RefObject<Array<HTMLElement | null>>;
   optionCount: number;
@@ -140,6 +142,7 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
   );
 
   useObservedMeasurement({
+    layoutKey,
     measure,
     observeElements,
   });

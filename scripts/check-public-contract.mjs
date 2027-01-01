@@ -1,4 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+import { JSDOM } from 'jsdom';
+import React from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 
 function fail(message) {
   console.error(`Public contract check failed: ${message}`);
@@ -158,11 +164,39 @@ for (const expectedExport of expectedNamedExports) {
   }
 }
 
-const warningRuntimeGate = 'globalThis.process?.env?.NODE_ENV';
-
-if (!builtJs.includes(warningRuntimeGate) || !builtUmdJs.includes(warningRuntimeGate)) {
+if (!builtJs.includes('NODE_ENV') || !builtUmdJs.includes('NODE_ENV')) {
   fail('warning runtime gate was stripped from the built JavaScript bundles');
 }
+
+// Warning effects only run after mounting. Simulate a script tag with no Node shim
+// as well as consumers that supply a development or production environment.
+const { window } = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true });
+globalThis.window = window;
+for (const mode of [undefined, 'production', 'development']) {
+  const warnings = [];
+  const browser = {
+    React,
+    window,
+    document: window.document,
+    console: { warn: message => warnings.push(message) },
+    ...(mode && { process: { env: { NODE_ENV: mode } } }),
+  };
+  runInNewContext(builtUmdJs, browser);
+  const invalidGroup = React.createElement(browser.ReactSegmentedChoice.SegmentedChoice, {
+    ariaLabel: 'Period',
+    options: [{ label: 'Day', value: 'day' }],
+  });
+  const host = window.document.querySelector('#root');
+  const root = createRoot(host, { onUncaughtError: error => fail(error.message) });
+  flushSync(() => root.render(invalidGroup));
+  if (host.hasChildNodes()) fail('invalid group rendered markup');
+  root.unmount();
+  if (warnings.length !== (mode === 'development' ? 1 : 0)) {
+    fail(`unexpected warnings in ${mode ?? 'a browser without process'}: ${warnings.join(', ')}`);
+  }
+}
+// React can still read window.event in its scheduled cleanup after unmount.
+window.close();
 
 for (const classHook of stableClassHooks) {
   if (!sourceCss.includes(classHook)) {

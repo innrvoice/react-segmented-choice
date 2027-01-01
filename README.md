@@ -11,21 +11,25 @@
   />
 </p>
 
-`react-segmented-choice` is a React segmented control component for web apps that need accessible single-choice UI without falling back to styled tabs.
+`react-segmented-choice` is a React segmented control for the web. Use it to choose one value, such as a report range or a display mode. Native radio inputs carry that value when the form is submitted.
 
-[Try the interactive examples](https://segmentedchoice.visiofutura.com/#showcase-title) or [follow the Quick Start](https://segmentedchoice.visiofutura.com/docs#quick-start).
+[Interactive examples](https://segmentedchoice.visiofutura.com/#showcase-title) · [Quick Start](https://segmentedchoice.visiofutura.com/docs#quick-start) · [Changelog](https://github.com/innrvoice/react-segmented-choice/blob/main/CHANGELOG.md)
 
-It keeps the boring parts in place: HTML radio inputs, labelled radio-group semantics, keyboard behavior, form-friendly state and drag-to-select. From there, you can shape the same component into segmented buttons, sliding pill switches, toolbar controls, option pickers, tab-like UI or compact mode selectors with a sliding indicator, CSS variables and measured geometry.
+Click an option, use the arrow keys or [drag the indicator](https://segmentedchoice.visiofutura.com/docs#drag-selection). Dragging previews the next option and commits it on release. See [how form submission works](https://segmentedchoice.visiofutura.com/docs#form-submission).
 
 Typical use cases:
 
 - report ranges, billing periods, density switches and mode selectors
 - segmented buttons, icon rails and toolbar controls where every option needs a stable target
-- sliding pill switches, option pickers and tab-like UI that should still behave like form controls
+- sliding pill switches and single-choice option pickers
+
+Use tabs when each option opens a separate content panel. Use checkboxes for multiple independent choices.
 
 The hosted [Storybook](https://sb.segmentedchoice.visiofutura.com/) shows the range: plain controls, rails, thumbnails, filters, toggles and the geometry stories behind them.
 
 ## Install
+
+Requires React and React DOM `^18.2.0 || ^19.0.0`. TypeScript declarations are included.
 
 ```bash
 pnpm add react-segmented-choice
@@ -91,13 +95,13 @@ const byId = Object.fromEntries(items.map(x => [x.id, x.plan]));
 
 ## Public API
 
-The package has one component entry point and a small type surface. This README keeps the map short; `API.md` is where the prop-by-prop reference and longer examples live.
+See the [API reference](https://github.com/innrvoice/react-segmented-choice/blob/main/API.md) for all props and longer examples.
 
 Exports:
 
 - `SegmentedChoice`
 - types: `SegmentedChoiceProps`, `SegmentedChoiceOption`, `SegmentedChoiceValue`, `SegmentedChoiceGeometry`, `SegmentedChoiceSlotProps`
-- geometry/types: `SegmentedChoiceTrackLayout`, `SegmentedChoiceTrackStyle`, `SegmentedChoiceIndicatorStyle`, `SegmentedChoiceIndicatorContentMode`, `SegmentedChoiceIndicatorTransition`
+- geometry/types: `SegmentedChoiceOptionDistribution`, `SegmentedChoiceOptionSizing`, `SegmentedChoiceTrackLayout`, `SegmentedChoiceTrackStyle`, `SegmentedChoiceIndicatorStyle`, `SegmentedChoiceIndicatorContentMode`, `SegmentedChoiceIndicatorTransition`
 - typography helpers: `SEGMENTED_CHOICE_FONT_FAMILY`, `SEGMENTED_CHOICE_TYPOGRAPHY_TOKENS`, `getSegmentedChoiceTypographyTokens`, `SegmentedChoiceTypographyTokens`
 
 Top-level props:
@@ -119,8 +123,6 @@ Structural runtime guarantees:
 - every `options[i].value` must be a unique string
 - invalid option structures render nothing and warn in development
 - the radiogroup must be labelled with `ariaLabel` or `ariaLabelledby`
-
-For complete prop-by-prop reference with examples, see `API.md`.
 
 Option fields:
 
@@ -360,14 +362,16 @@ pnpm test:visual:update
 ## Accessibility
 
 - Native radio inputs and radiogroup semantics
-- Arrow/Home/End keyboard support
+- Arrow keys follow the layout. In a container with `dir="rtl"`, Left moves to the next option. Keep the original array order. Home and End select the first and last enabled options in the array.
+- With `prefers-reduced-motion: reduce`, the indicator moves and resizes without animation. An explicit `geometry.indicator.transition: "instant"` also works without a system preference.
+- Swipe vertically across a horizontal control to scroll the page. A drag along the control selects an option.
 - Disabled options skipped in keyboard navigation
-- Immediate form compatibility via shared `name`
+- Pass `name` to include the choice in form submissions. To reset a controlled choice to a specific value, update its parent state in the form's `onReset` handler.
 - For non-text labels, pass `ariaLabel` per option
 
 ## Security / SBOM
 
-Tagged releases publish a CycloneDX SBOM generated from the pnpm lockfile.
+The release workflow generates a CycloneDX SBOM from the pnpm lockfile and saves it as a GitHub Actions artifact for each version tag.
 
 Security and compliance tooling can use the SBOM to inspect dependency metadata.
 

@@ -1,0 +1,96 @@
+import { expect, test } from 'playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story');
+  await expect(page.locator('.rsc-indicator')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.rsc-root')).not.toHaveAttribute(
+    'data-rsc-indicator-motion',
+    'initial'
+  );
+});
+
+test('hover preserves the outline of the keyboard-focused option', async ({ page }) => {
+  await page.getByRole('radio').first().press('ArrowRight');
+  const option = page.locator('.rsc-option[data-focus-visible="true"] .rsc-option-content');
+  await expect(option).toHaveCSS('outline-width', '2px');
+  await option.hover();
+  await expect(option).toHaveCSS('outline-width', '2px');
+});
+
+test('reduced motion removes indicator travel and resizing', async ({ page }) => {
+  const indicator = page.locator('.rsc-indicator');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(indicator).not.toHaveCSS(
+    'transition-property',
+    /(^|, )(transform|width|height|all)(,|$)/
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(indicator).toHaveCSS('transition-property', /transform/);
+});
+
+test('forced colors distinguish selection from keyboard focus', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Forced colors emulation requires Chromium');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.getByRole('radio').first().press('ArrowRight');
+  const selected = page.locator('.rsc-option[data-selected="true"]');
+  await expect(selected).toHaveCSS('outline-style', 'solid');
+  await expect(selected.locator('.rsc-option-content')).toHaveCSS('outline-style', 'solid');
+  await expect(page.locator('.rsc-option').first()).toHaveCSS('outline-style', 'none');
+
+  await page.goto(
+    '/iframe.html?id=customization-examples--camera-modes-clone-active&viewMode=story'
+  );
+  const overlay = page.locator('.rsc-indicator');
+  await expect(overlay).toHaveCSS('opacity', '1');
+  // The clone paints above the option, so the label outline alone can be obscured.
+  expect(await overlay.evaluate(node => getComputedStyle(node, '::after').borderTopWidth)).toBe(
+    '2px'
+  );
+});
+
+test('an inherited RTL switch keeps the indicator, arrow keys and drag aligned', async ({
+  page,
+}) => {
+  const radios = page.getByRole('radio');
+  const options = page.locator('.rsc-option');
+  const center = (index: number) =>
+    options.nth(index).evaluate(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+  const expectSelection = async (index: number) => {
+    await expect(radios.nth(index)).toBeChecked();
+    const target = await center(index);
+    await expect
+      .poll(() =>
+        page.locator('.rsc-indicator').evaluate(element => {
+          const { x, width } = element.getBoundingClientRect();
+          return x + width / 2;
+        })
+      )
+      .toBeCloseTo(target.x, 0);
+  };
+
+  await expectSelection(0);
+  await page.evaluate(() => {
+    document.documentElement.dir = 'rtl';
+  });
+  await expectSelection(0);
+  const right = await center(0);
+  const left = await center(2);
+  expect(right.x).toBeGreaterThan(left.x);
+  await radios.first().press('ArrowLeft');
+  await expectSelection(1);
+  await page.keyboard.press('ArrowRight');
+  await expectSelection(0);
+
+  await page.mouse.move(right.x, right.y);
+  await page.mouse.down();
+  await page.mouse.move(left.x, left.y, { steps: 8 });
+  await page.mouse.up();
+  await expectSelection(2);
+  await page.evaluate(() => {
+    document.documentElement.dir = 'ltr';
+  });
+  await expectSelection(2);
+});
