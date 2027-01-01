@@ -1,5 +1,7 @@
 import { expect, test } from 'playwright/test';
 
+import { setStoryGeometry } from './setStoryGeometry';
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story');
   await expect(page.locator('.rsc-indicator')).toHaveCSS('opacity', '1');
@@ -10,9 +12,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a press keeps a scrolled list in place and selects the visible option', async ({ page }) => {
-  await page.goto(
-    '/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story&args=geometry.optionSize:72'
-  );
+  await setStoryGeometry(page, { optionSize: 72 });
   await page.addStyleTag({ content: '.rsc-list { width: 150px; overflow: auto; }' });
   const list = page.locator('.rsc-list');
   const last = page.locator('.rsc-option').last();
@@ -26,6 +26,31 @@ test('a press keeps a scrolled list in place and selects the visible option', as
   await last.click();
   await expect(last.locator('input')).toBeChecked();
   await expect(list).toHaveJSProperty('scrollLeft', offset);
+});
+
+test.describe('touch selection at the scroll boundary', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap selects the partly visible option under the finger', async ({ page }) => {
+    await setStoryGeometry(page, { optionSize: 72 });
+    await page.addStyleTag({ content: '.rsc-list { width: 150px; overflow: auto; }' });
+    const first = page.locator('.rsc-option').first();
+    await expect(first).toHaveCSS('width', '72px');
+    await first.locator('input').press('End');
+    await expect(page.getByRole('radio').last()).toBeChecked();
+    const point = await page.locator('.rsc-list').evaluate(list => {
+      list.scrollLeft = 45;
+      const rect = list.getBoundingClientRect();
+      const x = rect.left + 5;
+      const y = rect.top + rect.height / 2;
+      const hit = document.elementFromPoint(x, y)?.closest('label');
+      return { x, y, first: hit === list.querySelector('.rsc-option') };
+    });
+    expect(point.first).toBe(true);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(first.locator('input')).toBeChecked();
+    await expect(first.locator('input')).toBeFocused();
+  });
 });
 
 test('hover preserves the outline of the keyboard-focused option', async ({ page }) => {
@@ -44,12 +69,13 @@ for (const { size, offset } of [
   test(`overlay focus stays visible on a ${size ?? 'full'} anchor when selection differs`, async ({
     page,
   }) => {
-    const args =
-      'geometry.mode:overlay;geometry.indicator.content:clone-active;geometry.optionSize:48';
-    const anchorSize = size ? `;geometry.anchor.size:${size}` : '';
-    await page.goto(
-      `/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story&args=${args}${anchorSize}`
-    );
+    await setStoryGeometry(page, {
+      mode: 'overlay',
+      indicator: { content: 'clone-active' },
+      optionSize: 48,
+      anchor: { size },
+    });
+    await expect(page.locator('.rsc-option').first()).toHaveCSS('width', '48px');
     const radios = page.getByRole('radio');
     const indicator = page.locator('.rsc-indicator');
     await expect(indicator).toHaveCSS('opacity', '1');

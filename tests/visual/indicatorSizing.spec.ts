@@ -1,5 +1,7 @@
 import { expect, test } from 'playwright/test';
 
+import { setStoryGeometry } from './setStoryGeometry';
+
 test('an explicit overlay follows the rendered border box when CSS limits its size', async ({
   page,
 }) => {
@@ -62,20 +64,7 @@ test('switching between automatic and explicit sizes animates around the option 
   await page.addStyleTag({ content: '.rsc-indicator { transition-duration: 30s; }' });
   const initialWidth = await indicator.evaluate(element => element.getBoundingClientRect().width);
   for (const size of [24, undefined]) {
-    await page.evaluate(
-      ({ storyId, size }) => {
-        const channel = (
-          window as typeof window & {
-            __STORYBOOK_ADDONS_CHANNEL__: { emit(event: string, args: object): void };
-          }
-        ).__STORYBOOK_ADDONS_CHANNEL__;
-        channel.emit('updateStoryArgs', {
-          storyId,
-          updatedArgs: { geometry: { indicator: { size } } },
-        });
-      },
-      { storyId, size }
-    );
+    await setStoryGeometry(page, { indicator: { size } });
     await page.waitForFunction(() =>
       document
         .querySelector('.rsc-indicator')

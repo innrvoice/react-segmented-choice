@@ -421,9 +421,15 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         return;
       }
 
-      const projection = getProjection(getAxisCoordinate(orientation, event.nativeEvent));
       const wasDragPreviewing = dragPreviewingRef.current;
-      if (projection?.resolvedIndex !== undefined && projection.resolvedIndex >= 0) {
+      const coordinate = getAxisCoordinate(orientation, event.nativeEvent);
+      // A direct tap already has a target. Clamping a partly visible option's
+      // indicator to the viewport can move its center over a neighbor.
+      const isTap = !wasDragPreviewing && coordinate === initialCoordinateRef.current;
+      const projection = isTap ? null : getProjection(coordinate);
+      if (isTap) {
+        onCommitIndex(initialIndexRef.current);
+      } else if (projection && projection.resolvedIndex >= 0) {
         setDragLayout(projection.layout);
         onCommitIndex(projection.resolvedIndex);
       }
