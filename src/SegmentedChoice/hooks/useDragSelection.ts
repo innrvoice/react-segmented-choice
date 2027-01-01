@@ -111,11 +111,9 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const initialCoordinateRef = useRef<number | null>(null);
   const lastCoordinateRef = useRef<number | null>(null);
   const lastDirectionRef = useRef<-1 | 0 | 1>(0);
-  const initialLayoutRef = useRef<{
-    height: number;
-    width: number;
-    x: number;
-    y: number;
+  const dragOriginRef = useRef<{
+    layout: RelativeBoxLayout;
+    startsFromListSurface: boolean;
   } | null>(null);
 
   const clearDragReleasedTimeout = useCallback(() => {
@@ -165,10 +163,10 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const getProjection = useCallback(
     (coordinate: number) => {
       const listElement = listRef.current;
-      const initialLayout = initialLayoutRef.current;
+      const origin = dragOriginRef.current;
       const initialCoordinate = initialCoordinateRef.current;
 
-      if (!listElement || !initialLayout || initialCoordinate === null) {
+      if (!listElement || !origin || initialCoordinate === null) {
         return null;
       }
 
@@ -177,7 +175,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         currentIndex: initialIndexRef.current,
         enabledBounds: getEnabledBounds(),
         initialCoordinate,
-        initialLayout,
+        initialLayout: origin.layout,
+        startsFromListSurface: origin.startsFromListSurface,
         lastDirection: lastDirectionRef.current,
         listRect: listElement.getBoundingClientRect(),
         measurePreviewLayout: useRenderedIndicatorSize
@@ -218,7 +217,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     activePointerIdRef.current = null;
     initialCoordinateRef.current = null;
     initialIndexRef.current = -1;
-    initialLayoutRef.current = null;
+    dragOriginRef.current = null;
     lastCoordinateRef.current = null;
     lastDirectionRef.current = 0;
     activePointerElementRef.current = null;
@@ -337,11 +336,11 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
           })
         : pointerCoordinate;
       lastCoordinateRef.current = initialCoordinateRef.current;
-      initialLayoutRef.current = initialLayout;
+      dragOriginRef.current = { layout: initialLayout, startsFromListSurface };
       const initialProjection = startsFromListSurface ? getProjection(pointerCoordinate) : null;
       const initialDragPreviewing = initialProjection !== null;
 
-      setDragLayout(initialProjection?.layout ?? initialLayoutRef.current);
+      setDragLayout(initialProjection?.layout ?? initialLayout);
       setDragging(true);
       dragPreviewingRef.current = initialDragPreviewing;
       setDragPreviewing(initialDragPreviewing);

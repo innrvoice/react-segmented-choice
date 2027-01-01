@@ -30,6 +30,7 @@ export function getDragProjection({
   enabledBounds,
   initialCoordinate,
   initialLayout,
+  startsFromListSurface,
   lastDirection,
   listRect,
   measurePreviewLayout,
@@ -42,6 +43,7 @@ export function getDragProjection({
   enabledBounds: readonly IndexedAxisBounds[];
   initialCoordinate: number;
   initialLayout: RelativeBoxLayout;
+  startsFromListSurface: boolean;
   lastDirection: -1 | 0 | 1;
   listRect: DOMRect;
   measurePreviewLayout?: (resolvedIndex: number) => RelativeBoxLayout | null;
@@ -52,17 +54,21 @@ export function getDragProjection({
   const delta = coordinate - initialCoordinate;
   const initialPrimarySize =
     orientation === 'horizontal' ? initialLayout.width : initialLayout.height;
-  const projectedCenter =
-    (orientation === 'horizontal' ? initialLayout.x : initialLayout.y) +
-    initialPrimarySize / 2 +
-    delta;
+  const initialOffset = orientation === 'horizontal' ? initialLayout.x : initialLayout.y;
+  const projectedCenter = initialOffset + initialPrimarySize / 2 + delta;
   // Layout offsets are in scroll content coordinates. In RTL the visible
   // horizontal range can start at a negative scrollLeft.
   const start = orientation === 'horizontal' ? scrollLeft : scrollTop;
   const extent = orientation === 'horizontal' ? listRect.width : listRect.height;
-  const visibleOffset = (size: number) =>
-    clamp(projectedCenter - size / 2, start, start + Math.max(extent - size, 0));
-  const initialPrimaryOffset = visibleOffset(initialPrimarySize);
+  // A drag on a clipped option can return to its original position. Otherwise
+  // even a tiny move can force the indicator fully into view over its neighbor.
+  const min = startsFromListSurface ? start : Math.min(start, initialOffset);
+  const end = startsFromListSurface
+    ? start + extent
+    : Math.max(start + extent, initialOffset + initialPrimarySize);
+  const projectedOffset = (size: number) =>
+    clamp(projectedCenter - size / 2, min, Math.max(min, end - size));
+  const initialPrimaryOffset = projectedOffset(initialPrimarySize);
 
   let layout = {
     ...initialLayout,
@@ -90,7 +96,7 @@ export function getDragProjection({
     if (previewLayout) {
       const previewPrimarySize =
         orientation === 'horizontal' ? previewLayout.width : previewLayout.height;
-      const previewPrimaryOffset = visibleOffset(previewPrimarySize);
+      const previewPrimaryOffset = projectedOffset(previewPrimarySize);
 
       layout = {
         ...previewLayout,

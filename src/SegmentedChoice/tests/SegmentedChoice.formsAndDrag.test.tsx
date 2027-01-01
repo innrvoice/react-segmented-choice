@@ -300,6 +300,15 @@ describe('SegmentedChoice pointer commits', () => {
       fireEvent.pointerUp(list, moved);
       expectSelection(form, 'week');
       expect(onChange).toHaveBeenNthCalledWith(2, 'week');
+
+      // A finger can shift slightly before release, including across the drag axis.
+      const shifted = { ...point, clientX: point.clientX + 0.25, clientY: point.clientY + 1 };
+      fireEvent.pointerDown(labels[index], point);
+      fireEvent.pointerMove(list, shifted);
+      expect(labels[index].getAttribute('data-previewed')).toBe('true');
+      fireEvent.pointerUp(list, shifted);
+      expectSelection(form, baseOptions[index].value);
+      expect(onChange).toHaveBeenNthCalledWith(3, baseOptions[index].value);
     }
   );
 
