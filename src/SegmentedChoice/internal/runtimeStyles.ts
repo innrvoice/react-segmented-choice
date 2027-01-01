@@ -127,11 +127,19 @@ export function useRuntimeStyleRule({
       return;
     }
 
-    const managerKey = styleNonce ?? NO_NONCE_KEY;
     const manager = getRuntimeStyleManager(ownerDocument, styleNonce);
     manager.rules.set(instanceId, ruleText);
     updateRuntimeStyleText(manager);
+  }, [instanceId, ownerDocument, ruleText, styleNonce]);
 
+  // Keep the previous rule in place until its replacement is ready. A gap in
+  // option sizing can collapse a scrollable list between pointerdown and up.
+  useLayoutEffect(() => {
+    if (!ownerDocument) {
+      return;
+    }
+
+    const managerKey = styleNonce ?? NO_NONCE_KEY;
     return () => {
       const activeManagers = runtimeStyleManagers.get(ownerDocument);
       const activeManager = activeManagers?.get(managerKey);
@@ -154,5 +162,5 @@ export function useRuntimeStyleRule({
 
       updateRuntimeStyleText(activeManager);
     };
-  }, [instanceId, ownerDocument, ruleText, styleNonce]);
+  }, [instanceId, ownerDocument, styleNonce]);
 }

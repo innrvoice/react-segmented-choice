@@ -20,7 +20,7 @@
   --_rsc-default-indicator-hover-bg: #e3e5e9;
   --rsc-indicator-border-width: 0px;
   --rsc-indicator-shadow: none;
-  --rsc-focus-ring-color: rgba(0, 0, 0, 0.08);
+  --rsc-focus-ring-color: #475569;
   --rsc-font-size: 14px;
   --rsc-description-font-size: 12px;
   --rsc-label-gap: 6px;
@@ -134,9 +134,21 @@
   transform: translateX(-50%);
 }
 
-.rsc-root[data-rsc-track-style='surface'][data-unstyled='false'] .rsc-track {
+/* An absolute track scrolls with its options. Paint the surface on the
+   scrollport instead so both rounded ends stay in view without scroll handlers. */
+.rsc-root[data-rsc-track-style='surface'][data-unstyled='false']:where(
+    :not([data-rsc-scrollable-track])
+  )
+  .rsc-track,
+.rsc-root[data-rsc-track-style='surface'][data-unstyled='false']:where([data-rsc-scrollable-track])
+  .rsc-list {
   background: var(--rsc-surface, var(--rsc-bg));
   box-shadow: inset 0 0 0 1px var(--rsc-border-color);
+}
+
+.rsc-root[data-rsc-track-style='surface'][data-unstyled='false']:where([data-rsc-scrollable-track])
+  .rsc-list {
+  border-radius: var(--rsc-border-radius);
 }
 
 .rsc-root[data-rsc-track-style='none'] .rsc-track {
@@ -184,7 +196,8 @@
   pointer-events: auto;
 }
 
-.rsc-root[data-dragging='true'][data-rsc-drag-previewing='true'] .rsc-indicator {
+/* Keep the same specificity as instant so it also wins during a drag. */
+.rsc-root:where([data-dragging='true'])[data-rsc-drag-previewing='true'] .rsc-indicator {
   transition:
     width 180ms cubic-bezier(0.24, 1, 0.32, 1),
     height 180ms cubic-bezier(0.24, 1, 0.32, 1),
@@ -200,6 +213,13 @@
     background-color 160ms ease,
     border-color 160ms ease,
     border-width 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rsc-root[data-rsc-indicator-transition] .rsc-indicator,
+  .rsc-root[data-dragging='true'][data-rsc-drag-previewing='true'] .rsc-indicator {
+    transition: none;
+  }
 }
 
 .rsc-root[data-rsc-indicator-motion='initial'] .rsc-indicator,
@@ -304,6 +324,12 @@
   overflow: hidden;
 }
 
+/* The focus outline belongs to the content box. Match the full row even
+   when only a sibling has a second line. */
+:where(.rsc-root[data-orientation='horizontal'][data-unstyled='false']) .rsc-option-content {
+  height: 100%;
+}
+
 .rsc-root[data-rsc-option-sizing='equal'] .rsc-option-content {
   width: 100%;
   min-inline-size: 0;
@@ -394,19 +420,17 @@
   outline-offset: 2px;
 }
 
-.rsc-root[data-rsc-selection-mode='underlay'] .rsc-option:hover .rsc-option-content {
-  outline: none;
-}
-
 .rsc-root[data-rsc-selection-mode='overlay']
   .rsc-option[data-focus-visible='true']
   .rsc-option-anchor {
+  /* Keep the ring inside the clipping box, with the usual gap for small anchors. */
+  --_rsc-focus-box: var(--_rsc-option-size, var(--rsc-option-min-size));
+  --_rsc-focus-anchor: max(
+    var(--_rsc-anchor-width, var(--_rsc-focus-box)),
+    var(--_rsc-anchor-height, var(--_rsc-focus-box))
+  );
   outline: 2px solid var(--rsc-focus-ring-color);
-  outline-offset: 2px;
-}
-
-.rsc-root[data-rsc-selection-mode='overlay'] .rsc-option:hover .rsc-option-anchor {
-  outline: none;
+  outline-offset: clamp(-2px, (var(--_rsc-focus-box) - var(--_rsc-focus-anchor)) / 2 - 2px, 2px);
 }
 
 .rsc-root[data-rsc-selection-mode='overlay']
@@ -421,19 +445,11 @@
   box-shadow: var(--rsc-indicator-shadow);
 }
 
-.rsc-root[data-rsc-selection-mode='overlay'] .rsc-indicator:hover {
-  outline: none;
-}
-
 .rsc-root[data-rsc-selection-mode='overlay'][data-rsc-indicator-style='ring']
   .rsc-indicator[data-rsc-focused='true'] {
   outline: 2px solid var(--rsc-focus-ring-color);
   outline-offset: 2px;
   box-shadow: none;
-}
-
-.rsc-root[data-rsc-selection-mode='overlay'][data-rsc-indicator-style='ring'] .rsc-indicator:hover {
-  outline: none;
 }
 
 .rsc-root[data-rsc-selection-mode='overlay'][data-dragging='true']
@@ -482,9 +498,6 @@
   line-height: var(--rsc-line-height);
   letter-spacing: var(--rsc-letter-spacing);
   color: currentColor;
-  opacity: 0.62;
-  color: color-mix(in srgb, currentColor 62%, transparent);
-  opacity: 1;
   max-inline-size: 100%;
   min-inline-size: 0;
 }
@@ -500,4 +513,23 @@
   background: transparent;
   box-shadow: none;
   border-color: transparent;
+}
+
+@media (forced-colors: active) {
+  /* Keep the selected value distinct from the outer keyboard focus ring. */
+  .rsc-option[data-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* A filled overlay paints above the label and can obscure its selection outline. */
+  .rsc-root[data-rsc-selection-mode='overlay'][data-rsc-indicator-style='fill']
+    .rsc-indicator::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid Highlight;
+    border-radius: inherit;
+    pointer-events: none;
+  }
 }

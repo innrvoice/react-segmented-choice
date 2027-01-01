@@ -6,20 +6,6 @@ import './preview.css';
 const preview: Preview = {
   tags: ['autodocs'],
   parameters: {
-    options: {
-      storySort: {
-        order: [
-          'Showcase',
-          ['SegmentedChoice Demo'],
-          'Basics',
-          ['Variants', 'States'],
-          'Architecture',
-          ['Geometry And Styling'],
-          'Customization',
-          ['Examples'],
-        ],
-      },
-    },
     controls: {
       exclude: [
         'ariaDescribedby',
@@ -42,6 +28,7 @@ const preview: Preview = {
       },
     },
     docs: {
+      codePanel: false,
       source: {
         type: 'code',
       },

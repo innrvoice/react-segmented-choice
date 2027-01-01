@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
 
+import { isListScrollable } from '../internal/geometry';
 import { measureOptionRect } from '../internal/measureOptionRect';
 import type { SegmentedChoiceOption, SegmentedChoiceValue } from '../SegmentedChoice.types';
 import { useObservedMeasurement } from './useObservedMeasurement';
 
 export type TrackLayout =
   | {
+      scrollable?: boolean;
       visible: false;
     }
   | {
@@ -70,8 +72,8 @@ function measureTrackLayout<T extends SegmentedChoiceValue>({
     return {
       height: 0,
       visible: true,
-      width: Math.max(end - start, 0),
-      x: start,
+      width: Math.abs(end - start),
+      x: Math.min(start, end),
       y,
     } satisfies TrackLayout;
   }
@@ -90,6 +92,7 @@ function measureTrackLayout<T extends SegmentedChoiceValue>({
 }
 
 export function useTrackLayout<T extends SegmentedChoiceValue>({
+  layoutKey,
   listRef,
   measureRefs,
   optionCount,
@@ -98,6 +101,7 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
   orientation,
   trackLayout,
 }: {
+  layoutKey: string;
   listRef: React.RefObject<HTMLDivElement | null>;
   measureRefs: React.RefObject<Array<HTMLElement | null>>;
   optionCount: number;
@@ -110,7 +114,13 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
 
   const measure = useCallback(() => {
     if (trackLayout !== 'center-span') {
-      setLayout(current => (current.visible ? getInitialLayout() : current));
+      const list = listRef.current;
+      const scrollable = !!list && isListScrollable(list, orientation);
+      setLayout(current =>
+        !current.visible && !!current.scrollable === scrollable
+          ? current
+          : { visible: false, scrollable }
+      );
       return;
     }
 
@@ -140,6 +150,7 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
   );
 
   useObservedMeasurement({
+    layoutKey,
     measure,
     observeElements,
   });

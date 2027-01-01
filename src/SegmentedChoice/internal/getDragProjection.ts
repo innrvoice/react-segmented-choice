@@ -30,6 +30,7 @@ export function getDragProjection({
   enabledBounds,
   initialCoordinate,
   initialLayout,
+  startsFromListSurface,
   lastDirection,
   listRect,
   measurePreviewLayout,
@@ -42,6 +43,7 @@ export function getDragProjection({
   enabledBounds: readonly IndexedAxisBounds[];
   initialCoordinate: number;
   initialLayout: RelativeBoxLayout;
+  startsFromListSurface: boolean;
   lastDirection: -1 | 0 | 1;
   listRect: DOMRect;
   measurePreviewLayout?: (resolvedIndex: number) => RelativeBoxLayout | null;
@@ -52,51 +54,42 @@ export function getDragProjection({
   const delta = coordinate - initialCoordinate;
   const initialPrimarySize =
     orientation === 'horizontal' ? initialLayout.width : initialLayout.height;
-  const projectedCenter =
-    (orientation === 'horizontal' ? initialLayout.x : initialLayout.y) +
-    initialPrimarySize / 2 +
-    delta;
-  const maxInitialOffset =
-    orientation === 'horizontal'
-      ? Math.max(listRect.width - initialLayout.width, 0)
-      : Math.max(listRect.height - initialLayout.height, 0);
-  const initialPrimaryOffset = clamp(projectedCenter - initialPrimarySize / 2, 0, maxInitialOffset);
+  const initialOffset = orientation === 'horizontal' ? initialLayout.x : initialLayout.y;
+  const projectedCenter = initialOffset + initialPrimarySize / 2 + delta;
+  // Layout offsets are in scroll content coordinates. In RTL the visible
+  // horizontal range can start at a negative scrollLeft.
+  const start = orientation === 'horizontal' ? scrollLeft : scrollTop;
+  const extent = orientation === 'horizontal' ? listRect.width : listRect.height;
+  // A drag on a clipped option can return to its original position. Otherwise
+  // even a tiny move can force the indicator fully into view over its neighbor.
+  const min = startsFromListSurface ? start : Math.min(start, initialOffset);
+  const end = startsFromListSurface
+    ? start + extent
+    : Math.max(start + extent, initialOffset + initialPrimarySize);
+  const projectedOffset = (size: number) =>
+    clamp(projectedCenter - size / 2, min, Math.max(min, end - size));
+  const initialPrimaryOffset = projectedOffset(initialPrimarySize);
 
   let layout = {
     ...initialLayout,
     x: orientation === 'horizontal' ? initialPrimaryOffset : initialLayout.x,
     y: orientation === 'vertical' ? initialPrimaryOffset : initialLayout.y,
   } satisfies RelativeBoxLayout;
-  const previewIndexForLayout = resolveCommitIndex(
-    getProjectedCenterCoordinate({
-      layout,
-      listRect,
-      orientation,
-      scrollLeft,
-      scrollTop,
-    }),
-    enabledBounds,
-    {
-      currentIndex,
-      lastDirection,
-    }
-  );
-
-  if (measurePreviewLayout && previewIndexForLayout >= 0) {
-    const previewLayout = measurePreviewLayout(previewIndexForLayout);
+  if (measurePreviewLayout) {
+    // Pick the target before fitting the indicator. A wide starting box cannot
+    // reach a narrow edge option if its own half-width limits the travel.
+    const viewportStart = orientation === 'horizontal' ? listRect.left : listRect.top;
+    const previewIndex = resolveCommitIndex(
+      viewportStart + clamp(projectedCenter, min, end) - start,
+      enabledBounds,
+      { currentIndex, lastDirection }
+    );
+    const previewLayout = previewIndex >= 0 ? measurePreviewLayout(previewIndex) : null;
 
     if (previewLayout) {
       const previewPrimarySize =
         orientation === 'horizontal' ? previewLayout.width : previewLayout.height;
-      const maxPreviewOffset =
-        orientation === 'horizontal'
-          ? Math.max(listRect.width - previewLayout.width, 0)
-          : Math.max(listRect.height - previewLayout.height, 0);
-      const previewPrimaryOffset = clamp(
-        projectedCenter - previewPrimarySize / 2,
-        0,
-        maxPreviewOffset
-      );
+      const previewPrimaryOffset = projectedOffset(previewPrimarySize);
 
       layout = {
         ...previewLayout,

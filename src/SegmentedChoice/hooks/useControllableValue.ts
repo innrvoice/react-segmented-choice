@@ -18,13 +18,8 @@ export function useControllableValue<T extends SegmentedChoiceValue>({
 }) {
   const isControlled = value !== undefined;
   const wasControlledRef = useRef(isControlled);
-  const [uncontrolledValue, setUncontrolledValue] = useState<T | undefined>(() => {
-    if (isValueSelectable(defaultValue)) {
-      return defaultValue;
-    }
-
-    return fallbackValue;
-  });
+  const resetTarget = isValueSelectable(defaultValue) ? defaultValue : fallbackValue;
+  const [uncontrolledValue, setUncontrolledValue] = useState<T | undefined>(resetTarget);
 
   useEffect(() => {
     if (wasControlledRef.current !== isControlled) {
@@ -54,12 +49,12 @@ export function useControllableValue<T extends SegmentedChoiceValue>({
       return;
     }
 
-    setUncontrolledValue(isValueSelectable(defaultValue) ? defaultValue : fallbackValue);
-  }, [defaultValue, fallbackValue, isControlled, isValueSelectable]);
+    setUncontrolledValue(resetTarget);
+  }, [isControlled, resetTarget]);
 
   const commitValue = useCallback(
-    (nextValue: T) => {
-      if (!isValueSelectable(nextValue) || currentValue === nextValue) {
+    (nextValue: T, afterReset = false) => {
+      if (!isValueSelectable(nextValue) || (!afterReset && currentValue === nextValue)) {
         return;
       }
 
@@ -67,15 +62,19 @@ export function useControllableValue<T extends SegmentedChoiceValue>({
         setUncontrolledValue(nextValue);
       }
 
-      onValueChange?.(nextValue);
+      // Native reset can precede our React state update within the same task.
+      if (!afterReset || resetTarget !== nextValue) {
+        onValueChange?.(nextValue);
+      }
     },
-    [currentValue, isControlled, isValueSelectable, onValueChange]
+    [currentValue, isControlled, isValueSelectable, onValueChange, resetTarget]
   );
 
   return {
     currentValue: isValueSelectable(currentValue) ? currentValue : undefined,
     commitValue,
     isControlled,
+    resetTarget,
     resetValue,
   };
 }

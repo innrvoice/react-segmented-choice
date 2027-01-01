@@ -11,9 +11,8 @@ export default defineConfig({
   dts: true,
   minify: true,
   define: {
-    // Preserve the dev-warning gate in published bundles instead of letting
-    // library build minification fold it to a compile-time false branch.
-    'process.env.NODE_ENV': 'globalThis.process?.env?.NODE_ENV',
+    // Leave the literal expression for the consuming app's bundler to replace.
+    'process.env.NODE_ENV': 'process.env.NODE_ENV',
   },
   clean: true,
   hash: false,

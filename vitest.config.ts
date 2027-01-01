@@ -1,13 +1,13 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, defineProject } from 'vitest/config';
 
-const dirname =
-  typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
+const dirname = import.meta.dirname;
 const storybookUrl = process.env.SB_URL || 'http://localhost:6006';
+// Use the modern transform in tests without changing the library's UMD dependencies.
+const testOxc = { jsx: { runtime: 'automatic' } } as const;
 
 export default defineConfig({
   root: dirname,
@@ -30,6 +30,7 @@ export default defineConfig({
     },
     projects: [
       defineProject({
+        oxc: testOxc,
         test: {
           exclude: ['tests/visual/**'],
           include: ['src/**/*.test.{ts,tsx}'],
@@ -41,10 +42,13 @@ export default defineConfig({
       }),
       {
         extends: true,
+        oxc: testOxc,
+        // Prebundle before the first story to avoid a mid-test Vite reload.
+        optimizeDeps: { include: ['react/jsx-dev-runtime'] },
         plugins: [
           storybookTest({
             configDir: path.join(dirname, '.storybook'),
-            storybookScript: 'pnpm storybook --ci --no-open -p 6006',
+            storybookScript: 'pnpm storybook --ci -p 6006',
             storybookUrl,
             tags: {
               include: [],

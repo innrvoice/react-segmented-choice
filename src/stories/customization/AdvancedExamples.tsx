@@ -202,6 +202,7 @@ export const AntdFilterBar: LooseStory = {
           options={[
             {
               value: 'overview',
+              ariaLabel: 'Overview Overview hub',
               label: (
                 <AntdFilterLabel
                   icon={<AntdDashboardIcon />}
@@ -212,6 +213,7 @@ export const AntdFilterBar: LooseStory = {
             },
             {
               value: 'analytics',
+              ariaLabel: 'Analytics Live metrics',
               label: (
                 <AntdFilterLabel
                   icon={<AntdChartIcon />}
@@ -222,6 +224,7 @@ export const AntdFilterBar: LooseStory = {
             },
             {
               value: 'billing',
+              ariaLabel: 'Billing Invoices & usage',
               label: (
                 <AntdFilterLabel
                   icon={<AntdWalletIcon />}
@@ -232,6 +235,7 @@ export const AntdFilterBar: LooseStory = {
             },
             {
               value: 'team',
+              ariaLabel: 'Team Members & roles',
               label: (
                 <AntdFilterLabel icon={<AntdTeamIcon />} subtitle="Members & roles" title="Team" />
               ),
@@ -435,6 +439,7 @@ export const SpotifyMoodMixer: LooseStory = {
           options={[
             {
               value: 'deep',
+              ariaLabel: 'Deep Focus Late night textures',
               label: (
                 <SpotifyMoodLabel subtitle="Late night textures" title="Deep Focus" tone="deep" />
               ),
@@ -442,6 +447,7 @@ export const SpotifyMoodMixer: LooseStory = {
             },
             {
               value: 'discover',
+              ariaLabel: 'Discover Fresh this week',
               label: (
                 <SpotifyMoodLabel subtitle="Fresh this week" title="Discover" tone="discover" />
               ),
@@ -449,11 +455,13 @@ export const SpotifyMoodMixer: LooseStory = {
             },
             {
               value: 'party',
+              ariaLabel: 'Party Fast and bright',
               label: <SpotifyMoodLabel subtitle="Fast and bright" title="Party" tone="party" />,
               accentColor: '#ff6fd8',
             },
             {
               value: 'sunrise',
+              ariaLabel: 'Sunrise Warm and acoustic',
               label: (
                 <SpotifyMoodLabel subtitle="Warm and acoustic" title="Sunrise" tone="sunrise" />
               ),
@@ -1027,6 +1035,7 @@ export const CommandScopePicker: LooseStory = {
           options={[
             {
               value: 'all',
+              ariaLabel: 'All Everything, ranked',
               label: (
                 <CommandScopeLabel
                   icon={<CommandScopeIcon />}
@@ -1038,6 +1047,7 @@ export const CommandScopePicker: LooseStory = {
             },
             {
               value: 'code',
+              ariaLabel: 'Code Symbols and files',
               label: (
                 <CommandScopeLabel
                   icon={<CommandCodeIcon />}
@@ -1049,6 +1059,7 @@ export const CommandScopePicker: LooseStory = {
             },
             {
               value: 'docs',
+              ariaLabel: 'Docs Specs and notes',
               label: (
                 <CommandScopeLabel
                   icon={<CommandDocsIcon />}
@@ -1060,6 +1071,7 @@ export const CommandScopePicker: LooseStory = {
             },
             {
               value: 'team',
+              ariaLabel: 'Issues PRs and people',
               label: (
                 <CommandScopeLabel
                   icon={<CommandIssuesIcon />}
@@ -1357,18 +1369,22 @@ export const EditorialTone: LooseStory = {
           options={[
             {
               value: 'essay',
+              ariaLabel: 'Essay Slow, atmospheric',
               label: <EditorialToneLabel subtitle="Slow, atmospheric" title="Essay" />,
             },
             {
               value: 'brief',
+              ariaLabel: 'Brief Sharper and lighter',
               label: <EditorialToneLabel subtitle="Sharper and lighter" title="Brief" />,
             },
             {
               value: 'dispatch',
+              ariaLabel: 'Dispatch Field notes',
               label: <EditorialToneLabel subtitle="Field notes" title="Dispatch" />,
             },
             {
               value: 'critique',
+              ariaLabel: 'Critique Opinion forward',
               label: <EditorialToneLabel subtitle="Opinion forward" title="Critique" />,
             },
           ]}

@@ -94,7 +94,7 @@ export const SEGMENTED_CHOICE_COLOR_TOKENS: SegmentedChoiceColorTokens = {
   accentHover: '#E3E5E9',
   bg: '#FFFFFF',
   border: '#E4E4E7',
-  focusRing: 'rgba(0, 0, 0, 0.08)',
+  focusRing: '#475569',
   surface: '#F5F7FA',
   text: '#1A1D23',
   textMuted: '#71717A',

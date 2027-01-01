@@ -34,6 +34,7 @@ if (visualStories.length === 0) {
 }
 
 async function waitForStoryLayout(page: Page) {
+  await page.locator('#storybook-root .rsc-root').first().waitFor();
   await page.evaluate(async () => {
     if ('fonts' in document) {
       await document.fonts.ready;
@@ -42,6 +43,14 @@ async function waitForStoryLayout(page: Page) {
     await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)));
     await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)));
   });
+
+  // Fonts can settle before the indicator has finished its initial measurements.
+  // A group with no selected option intentionally has no visible indicator.
+  await expect(
+    page.locator('#storybook-root .rsc-root[data-rsc-indicator-motion="initial"]').filter({
+      has: page.locator('.rsc-option[data-selected="true"]'),
+    })
+  ).toHaveCount(0);
 }
 
 async function assertStaticSegmentedChoiceCssLoaded(page: Page) {

@@ -16,7 +16,9 @@ export type IndicatorLayout = {
 export function measureIndicatorLayout({
   activeIndex,
   centerToOption,
+  indicatorHeight,
   indicatorRef,
+  indicatorWidth,
   inset,
   listRef,
   measureRefs,
@@ -26,13 +28,15 @@ export function measureIndicatorLayout({
 }: {
   activeIndex: number;
   centerToOption: boolean;
+  indicatorHeight?: number;
   indicatorRef?: React.RefObject<HTMLElement | null>;
+  indicatorWidth?: number;
   inset: number;
   listRef: React.RefObject<HTMLDivElement | null>;
   measureRefs: React.RefObject<Array<HTMLElement | null>>;
   optionRefs: React.RefObject<Array<HTMLLabelElement | null>>;
   sizeAdjustment: number;
-  useRenderedIndicatorSize: boolean;
+  useRenderedIndicatorSize?: boolean;
 }) {
   const listElement = listRef.current;
   if (!listElement) {
@@ -50,17 +54,19 @@ export function measureIndicatorLayout({
   }
 
   const listRect = listElement.getBoundingClientRect();
-  const indicatorElement = indicatorRef?.current;
+  // A drag starts at the currently rendered size. A prop update targets the
+  // next size, even while the CSS width/height transitions are still running.
+  const indicatorElement = useRenderedIndicatorSize ? indicatorRef?.current : null;
   const renderedIndicatorWidth = indicatorElement?.offsetWidth ?? 0;
   const renderedIndicatorHeight = indicatorElement?.offsetHeight ?? 0;
   const desiredWidth =
-    centerToOption && useRenderedIndicatorSize && renderedIndicatorWidth > 0
+    renderedIndicatorWidth > 0
       ? renderedIndicatorWidth
-      : Math.max(measureRect.width + sizeAdjustment, 0);
+      : (indicatorWidth ?? Math.max(measureRect.width + sizeAdjustment, 0));
   const desiredHeight =
-    centerToOption && useRenderedIndicatorSize && renderedIndicatorHeight > 0
+    renderedIndicatorHeight > 0
       ? renderedIndicatorHeight
-      : Math.max(measureRect.height + sizeAdjustment, 0);
+      : (indicatorHeight ?? Math.max(measureRect.height + sizeAdjustment, 0));
   return centerToOption
     ? getCenteredBoxLayout({
         anchorRect: measureRect,
@@ -94,27 +100,29 @@ function getInitialLayout(): IndicatorLayout {
 export function useIndicatorLayout({
   activeIndex,
   centerToOption,
-  indicatorRef,
+  indicatorHeight,
+  indicatorWidth,
   inset,
+  layoutKey,
   listRef,
   measureRefs,
   optionCount,
   optionRefs,
   overrideLayout,
   sizeAdjustment,
-  useRenderedIndicatorSize,
 }: {
   activeIndex: number;
   centerToOption: boolean;
-  indicatorRef: React.RefObject<HTMLElement | null>;
+  indicatorHeight?: number;
+  indicatorWidth?: number;
   inset: number;
+  layoutKey: string;
   listRef: React.RefObject<HTMLDivElement | null>;
   measureRefs: React.RefObject<Array<HTMLElement | null>>;
   optionCount: number;
   optionRefs: React.RefObject<Array<HTMLLabelElement | null>>;
   overrideLayout?: Omit<IndicatorLayout, 'isVisible'> | null;
   sizeAdjustment: number;
-  useRenderedIndicatorSize: boolean;
 }) {
   const [layout, setLayout] = useState<IndicatorLayout>(getInitialLayout);
 
@@ -122,13 +130,13 @@ export function useIndicatorLayout({
     const measuredLayout = measureIndicatorLayout({
       activeIndex,
       centerToOption,
-      indicatorRef,
+      indicatorHeight,
+      indicatorWidth,
       inset,
       listRef,
       measureRefs,
       optionRefs,
       sizeAdjustment,
-      useRenderedIndicatorSize,
     });
 
     if (!measuredLayout) {
@@ -143,14 +151,14 @@ export function useIndicatorLayout({
   }, [
     activeIndex,
     centerToOption,
-    indicatorRef,
+    indicatorHeight,
+    indicatorWidth,
     inset,
     listRef,
     measureRefs,
     optionCount,
     optionRefs,
     sizeAdjustment,
-    useRenderedIndicatorSize,
   ]);
 
   const observeElements = useCallback(
@@ -163,6 +171,7 @@ export function useIndicatorLayout({
   );
 
   useObservedMeasurement({
+    layoutKey,
     measure,
     observeElements,
   });

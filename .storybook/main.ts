@@ -10,6 +10,20 @@ const publicStories = [
 
 const config: StorybookConfig = {
   stories: (_stories, { configType }) => (configType === 'PRODUCTION' ? publicStories : allStories),
+  storySorts: [
+    {
+      order: [
+        'Showcase',
+        ['SegmentedChoice Demo'],
+        'Basics',
+        ['Variants', 'States'],
+        'Architecture',
+        ['Geometry And Styling'],
+        'Customization',
+        ['Examples'],
+      ],
+    },
+  ],
   framework: '@storybook/react-vite',
   addons: ['@storybook/addon-docs', '@storybook/addon-vitest'],
   features: {

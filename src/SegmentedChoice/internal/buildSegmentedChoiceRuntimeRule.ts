@@ -46,6 +46,10 @@ export function buildSegmentedChoiceRuntimeRule({
   const indicatorHeightValue = toCssLength(
     indicatorHeight !== undefined ? indicatorHeight : indicatorLayout.height
   );
+  // The measured origin assumes the target size. Percentages follow the actual
+  // border box, including CSS constraints and intermediate transition frames.
+  const { x, y, width, height } = indicatorLayout;
+  const centering = ` translate(calc(${width / 2}px - 50%), calc(${height / 2}px - 50%))`;
 
   return buildScopedRule({
     instanceId,
@@ -59,7 +63,7 @@ export function buildSegmentedChoiceRuntimeRule({
       ['--_rsc-indicator-opacity', indicatorLayout.isVisible ? '1' : '0'],
       [
         '--_rsc-indicator-transform',
-        `translate3d(${indicatorLayout.x}px, ${indicatorLayout.y}px, 0px) scale(${indicatorScale})`,
+        `translate3d(${x}px, ${y}px, 0px)${centering} scale(${indicatorScale})`,
       ],
       ['--_rsc-indicator-cursor', indicatorCursor],
       ['--_rsc-indicator-color', sanitizeAccentColor(indicatorColor)],

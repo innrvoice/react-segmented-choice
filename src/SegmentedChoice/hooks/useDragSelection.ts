@@ -1,10 +1,12 @@
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   findNearestEnabledIndex,
   getAxisBounds,
   getAxisCoordinate,
+  isListScrollable,
+  type AxisOrientation,
   type IndexedAxisBounds,
   type RelativeBoxLayout,
 } from '../internal/geometry';
@@ -14,6 +16,71 @@ import type { SegmentedChoiceOption, SegmentedChoiceValue } from '../SegmentedCh
 import { measureIndicatorLayout } from './useIndicatorLayout';
 
 const DRAG_RELEASED_DURATION_MS = 320;
+
+// In a nested scroller Safari can cancel a mostly horizontal drag after a
+// small vertical drift (and vice versa). Decide the axis once, before native
+// panning takes over. Keep the non-passive listener local to this touch.
+function guardTouchDrag(
+  { currentTarget: list, clientX, clientY }: React.PointerEvent<HTMLDivElement>,
+  orientation: AxisOrientation
+) {
+  let alongAxis: boolean | undefined;
+  const move = (event: TouchEvent) => {
+    if (event.touches.length !== 1 || !event.cancelable) return;
+    if (alongAxis === undefined) {
+      const dx = Math.abs(event.touches[0].clientX - clientX);
+      const dy = Math.abs(event.touches[0].clientY - clientY);
+      if (Math.max(dx, dy) < 4) return;
+      alongAxis = orientation === 'horizontal' ? dx > dy : dy > dx;
+    }
+    if (alongAxis) event.preventDefault();
+  };
+  list.addEventListener('touchmove', move, { passive: false });
+  return () => list.removeEventListener('touchmove', move);
+}
+
+function optionText(option: HTMLElement | null) {
+  // Moving part of a label into its description can leave the combined text unchanged.
+  return {
+    label: option?.querySelector('.rsc-option-label')?.textContent,
+    description: option?.querySelector('.rsc-option-description')?.textContent,
+  };
+}
+
+// Layout offsets ignore scrolling and visual transforms on :active or preview.
+function optionBox(option: HTMLElement | null) {
+  return {
+    x: option?.offsetLeft,
+    y: option?.offsetTop,
+    width: option?.offsetWidth,
+    height: option?.offsetHeight,
+  };
+}
+
+function preventNativeLabelActivation(list: HTMLDivElement) {
+  // The drag handler owns this press, even if the drag is later cancelled.
+  // WebKit can report a tap's click as a mouse event with a different pointer
+  // ID, so scope it to the press and leave keyboard clicks (detail 0) alone.
+  const clear = () => {
+    list.removeEventListener('click', handleClick, true);
+    list.removeEventListener('pointercancel', clear, true);
+    list.removeEventListener('pointerdown', clear, true);
+  };
+  const handleClick = (event: MouseEvent) => {
+    if (event.detail === 0) {
+      return;
+    }
+
+    clear();
+    if ((event.target as Element | null)?.closest('.rsc-option')) {
+      event.preventDefault();
+    }
+  };
+
+  list.addEventListener('click', handleClick, true);
+  list.addEventListener('pointercancel', clear, true);
+  list.addEventListener('pointerdown', clear, true);
+}
 
 function getLayoutCenterCoordinate({
   layout,
@@ -37,6 +104,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   draggable,
   indicatorRef,
   inset,
+  isInputDisabled,
+  layoutKey,
   listRef,
   measureRefs,
   onCommitIndex,
@@ -53,6 +122,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   draggable: boolean;
   indicatorRef: React.RefObject<HTMLElement | null>;
   inset: number;
+  isInputDisabled: (index: number) => boolean;
+  layoutKey: string;
   listRef: React.RefObject<HTMLDivElement | null>;
   measureRefs: React.RefObject<Array<HTMLElement | null>>;
   onCommitIndex: (index: number) => void;
@@ -82,16 +153,13 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const initialCoordinateRef = useRef<number | null>(null);
   const lastCoordinateRef = useRef<number | null>(null);
   const lastDirectionRef = useRef<-1 | 0 | 1>(0);
-  const initialLayoutRef = useRef<{
-    height: number;
-    width: number;
-    x: number;
-    y: number;
+  const dragOriginRef = useRef<{
+    releaseTouchGuard?: () => void;
+    layout: RelativeBoxLayout;
+    boxes: ReturnType<typeof optionBox>[];
+    texts: ReturnType<typeof optionText>[];
+    startsFromListSurface: boolean;
   } | null>(null);
-  const optionsSignature = useMemo(
-    () => options.map(option => `${option.value}:${option.disabled ? '1' : '0'}`).join('|'),
-    [options]
-  );
 
   const clearDragReleasedTimeout = useCallback(() => {
     if (dragReleasedTimeoutRef.current === null) {
@@ -140,10 +208,10 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const getProjection = useCallback(
     (coordinate: number) => {
       const listElement = listRef.current;
-      const initialLayout = initialLayoutRef.current;
+      const origin = dragOriginRef.current;
       const initialCoordinate = initialCoordinateRef.current;
 
-      if (!listElement || !initialLayout || initialCoordinate === null) {
+      if (!listElement || !origin || initialCoordinate === null) {
         return null;
       }
 
@@ -152,7 +220,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         currentIndex: initialIndexRef.current,
         enabledBounds: getEnabledBounds(),
         initialCoordinate,
-        initialLayout,
+        initialLayout: origin.layout,
+        startsFromListSurface: origin.startsFromListSurface,
         lastDirection: lastDirectionRef.current,
         listRect: listElement.getBoundingClientRect(),
         measurePreviewLayout: useRenderedIndicatorSize
@@ -193,7 +262,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     activePointerIdRef.current = null;
     initialCoordinateRef.current = null;
     initialIndexRef.current = -1;
-    initialLayoutRef.current = null;
+    dragOriginRef.current?.releaseTouchGuard?.();
+    dragOriginRef.current = null;
     lastCoordinateRef.current = null;
     lastDirectionRef.current = 0;
     activePointerElementRef.current = null;
@@ -235,9 +305,49 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     reset();
   }, [releaseActivePointerCapture, reset]);
 
+  const textChangedLayout = useCallback(() => {
+    const origin = dragOriginRef.current;
+    if (!origin) return false;
+    const labels = optionRefs.current;
+    // A theme may change the size of the pressed or previewed label itself.
+    const changed = origin.texts.some((start, index) => {
+      const text = optionText(labels[index]);
+      return text.label !== start.label || text.description !== start.description;
+    });
+    if (!changed) return false;
+    return origin.boxes.some((start, index) => {
+      const box = optionBox(labels[index]);
+      return (
+        box.x !== start.x ||
+        box.y !== start.y ||
+        box.width !== start.width ||
+        box.height !== start.height
+      );
+    });
+  }, [optionRefs]);
+
+  useLayoutEffect(() => {
+    if (!dragging) return;
+    const check = () => {
+      if (textChangedLayout()) cancelDrag();
+    };
+    check();
+    // Equal sizing can settle after the render that changed the text.
+    if (!dragOriginRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    for (const option of optionRefs.current) {
+      if (option) observer.observe(option);
+    }
+    return () => observer.disconnect();
+  }, [cancelDrag, dragging, optionRefs, options, textChangedLayout]);
+
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (disabled || !draggable || event.button !== 0) {
+        return;
+      }
+      if (activePointerIdRef.current !== null) {
+        if (event.pointerType === 'touch') cancelDrag();
         return;
       }
 
@@ -259,7 +369,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         return findNearestEnabledIndex(pointerCoordinate, getEnabledBounds());
       })();
 
-      if (Number.isNaN(clickedIndex) || clickedIndex < 0 || options[clickedIndex]?.disabled) {
+      if (isInputDisabled(clickedIndex)) {
         return;
       }
 
@@ -295,6 +405,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       clearDragReleasedTimeout();
       setDragReleased(false);
       event.preventDefault();
+      preventNativeLabelActivation(event.currentTarget);
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
       } catch {
@@ -311,11 +422,20 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
           })
         : pointerCoordinate;
       lastCoordinateRef.current = initialCoordinateRef.current;
-      initialLayoutRef.current = initialLayout;
+      dragOriginRef.current = {
+        releaseTouchGuard:
+          event.pointerType === 'touch' && isListScrollable(event.currentTarget, orientation)
+            ? guardTouchDrag(event, orientation)
+            : undefined,
+        layout: initialLayout,
+        boxes: optionRefs.current.map(optionBox),
+        texts: optionRefs.current.map(optionText),
+        startsFromListSurface,
+      };
       const initialProjection = startsFromListSurface ? getProjection(pointerCoordinate) : null;
       const initialDragPreviewing = initialProjection !== null;
 
-      setDragLayout(initialProjection?.layout ?? initialLayoutRef.current);
+      setDragLayout(initialProjection?.layout ?? initialLayout);
       setDragging(true);
       dragPreviewingRef.current = initialDragPreviewing;
       setDragPreviewing(initialDragPreviewing);
@@ -327,6 +447,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     },
     [
       centerToOption,
+      cancelDrag,
       clearDragReleasedTimeout,
       disabled,
       draggable,
@@ -334,10 +455,10 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       getProjection,
       indicatorRef,
       inset,
+      isInputDisabled,
       listRef,
       measureRefs,
       optionRefs,
-      options,
       orientation,
       selectedIndex,
       selectionMode,
@@ -349,6 +470,11 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (activePointerIdRef.current !== event.pointerId) {
+        return;
+      }
+
+      if (isInputDisabled(initialIndexRef.current)) {
+        cancelDrag();
         return;
       }
 
@@ -376,7 +502,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         }
       }
     },
-    [getProjection, orientation]
+    [cancelDrag, getProjection, isInputDisabled, orientation]
   );
 
   const handlePointerUp = useCallback(
@@ -385,9 +511,21 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         return;
       }
 
-      const projection = getProjection(getAxisCoordinate(orientation, event.nativeEvent));
+      // A release can precede the next ResizeObserver delivery.
+      if (isInputDisabled(initialIndexRef.current) || textChangedLayout()) {
+        cancelDrag();
+        return;
+      }
+
       const wasDragPreviewing = dragPreviewingRef.current;
-      if (projection?.resolvedIndex !== undefined && projection.resolvedIndex >= 0) {
+      const coordinate = getAxisCoordinate(orientation, event.nativeEvent);
+      // A direct tap already has a target. Clamping a partly visible option's
+      // indicator to the viewport can move its center over a neighbor.
+      const isTap = !wasDragPreviewing && coordinate === initialCoordinateRef.current;
+      const projection = isTap ? null : getProjection(coordinate);
+      if (isTap) {
+        onCommitIndex(initialIndexRef.current);
+      } else if (projection && projection.resolvedIndex >= 0) {
         setDragLayout(projection.layout);
         onCommitIndex(projection.resolvedIndex);
       }
@@ -399,12 +537,15 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       }
     },
     [
+      cancelDrag,
       getProjection,
+      isInputDisabled,
       onCommitIndex,
       orientation,
       releaseActivePointerCapture,
       reset,
       startDragReleased,
+      textChangedLayout,
     ]
   );
 
@@ -466,18 +607,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
 
   useEffect(() => {
     cancelDrag();
-  }, [
-    cancelDrag,
-    centerToOption,
-    disabled,
-    draggable,
-    inset,
-    optionsSignature,
-    orientation,
-    selectionMode,
-    sizeAdjustment,
-    useRenderedIndicatorSize,
-  ]);
+  }, [cancelDrag, disabled, draggable, layoutKey]);
 
   return {
     dragLayout,

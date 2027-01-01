@@ -18,6 +18,7 @@ import {
   useIndicatorLayout,
   type IndicatorLayout,
 } from './hooks/useIndicatorLayout';
+import { useListDirection } from './hooks/useObservedMeasurement';
 import { useSegmentedChoiceInteractions } from './hooks/useSegmentedChoiceInteractions';
 import { useTrackLayout } from './hooks/useTrackLayout';
 import { buildSegmentedChoiceRuntimeRule } from './internal/buildSegmentedChoiceRuntimeRule';
@@ -94,8 +95,9 @@ function resolveShouldRenderAnchor({
   );
 }
 
-function isNearLayoutSize(measured: number, expected: number) {
-  return Math.abs(measured - expected) < 0.5;
+function hasFixedOptionSize(element: HTMLElement | null, size: number) {
+  const rect = element?.getBoundingClientRect();
+  return !!rect && Math.abs(rect.width - size) < 0.5 && Math.abs(rect.height - size) < 0.5;
 }
 
 function getIndicatorLayoutSignature(
@@ -226,13 +228,17 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   const dragScale = resolvedGeometry.dragScale ?? false;
 
   // Current selection state, including uncontrolled fallback behavior.
-  const { currentValue, commitValue, isControlled, resetValue } = useControllableValue({
-    value,
-    defaultValue,
-    fallbackValue: structuralValidation.valid ? structuralValidation.firstEnabledValue : undefined,
-    isValueSelectable,
-    onValueChange,
-  });
+  const { currentValue, commitValue, isControlled, resetTarget, resetValue } = useControllableValue(
+    {
+      value,
+      defaultValue,
+      fallbackValue: structuralValidation.valid
+        ? structuralValidation.firstEnabledValue
+        : undefined,
+      isValueSelectable,
+      onValueChange,
+    }
+  );
 
   const selectedIndex = useMemo(
     () => options.findIndex(option => option.value === currentValue),
@@ -248,6 +254,7 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   const optionRefs = useRef<Array<HTMLLabelElement | null>>([]);
   const optionContentRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const anchorRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const rtl = useListDirection(listRef, structuralValidation.valid);
 
   // Layout flags keep the later hooks/render logic readable without changing behavior.
   const indicatorBorderWidthPx = indicatorConfig.borderWidth ?? 0;
@@ -265,23 +272,44 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     selectionMode,
     trackLayout: trackConfig.layout,
   });
-  const expectedFixedIndicatorSize =
-    optionLayoutConfig.size !== undefined && !hasExplicitIndicatorSize
-      ? Math.max(
-          optionLayoutConfig.size +
-            (indicatorCentersOnOption ? indicatorSizeAdjustment : -indicatorInsetPx * 2),
-          0
-        )
+  // Reordering differently sized siblings can move the same selected index
+  // without resizing any DOM node. Equivalent inline options must stay stable.
+  const optionsSignature = useMemo(
+    () =>
+      JSON.stringify(
+        options.map(option => [stringifyValue(option.value), Boolean(option.disabled)])
+      ),
+    [options]
+  );
+  const layoutKey = [
+    rtl,
+    orientation,
+    size,
+    unstyled,
+    optionDistribution,
+    optionLayoutSizing,
+    shouldRenderAnchor,
+    ...Object.values(resolvedGeometry),
+    optionsSignature,
+  ].join('|');
+  const expectedFixedOptionSize =
+    !hasExplicitIndicatorSize &&
+    anchorConfig.width === undefined &&
+    anchorConfig.height === undefined &&
+    slotProps?.optionAnchor === undefined
+      ? optionLayoutConfig.size
       : undefined;
 
   const {
     commitIndex,
+    commitPointerIndex,
     createInputBlurHandler,
     createInputFocusHandler,
     createInputKeyDownHandler,
     focusVisibleIndex,
     handleListPointerDown,
     inputRefs,
+    isInputDisabled,
     rootRef,
   } = useSegmentedChoiceInteractions({
     commitValue,
@@ -290,8 +318,9 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     loop,
     optionRefs,
     options,
-    orientation,
+    resetTarget,
     resetValue,
+    rtl,
   });
 
   const {
@@ -310,9 +339,11 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     draggable,
     indicatorRef,
     inset: indicatorCentersOnOption ? 0 : indicatorInsetPx,
+    isInputDisabled,
+    layoutKey,
     listRef,
     measureRefs: anchorRefs,
-    onCommitIndex: commitIndex,
+    onCommitIndex: commitPointerIndex,
     optionRefs,
     options,
     orientation,
@@ -327,15 +358,16 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   const indicatorLayout = useIndicatorLayout({
     activeIndex,
     centerToOption: indicatorCentersOnOption,
-    indicatorRef,
+    indicatorHeight: indicatorConfig.height,
+    indicatorWidth: indicatorConfig.width,
     inset: indicatorCentersOnOption ? 0 : indicatorInsetPx,
+    layoutKey,
     listRef,
     measureRefs: anchorRefs,
     optionCount: options.length,
     optionRefs,
     overrideLayout: dragLayout,
     sizeAdjustment: indicatorSizeAdjustment,
-    useRenderedIndicatorSize: hasExplicitIndicatorSize,
   });
   const [indicatorMotionState, setIndicatorMotionState] = useState<'initial' | 'settled' | 'ready'>(
     'initial'
@@ -346,6 +378,7 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     signature: string;
   } | null>(null);
   const trackLayout = useTrackLayout({
+    layoutKey,
     listRef,
     measureRefs: anchorRefs,
     optionCount: options.length,
@@ -397,7 +430,12 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
       : draggable
         ? 'grab'
         : 'pointer';
-  const listTouchAction = !disabled && draggable ? 'none' : undefined;
+  const listTouchAction =
+    disabled || !draggable
+      ? 'auto'
+      : orientation === 'horizontal'
+        ? 'pan-y pinch-zoom'
+        : 'pan-x pinch-zoom';
   const indicatorLayoutSignature = getIndicatorLayoutSignature(indicatorLayout);
 
   latestInitialIndicatorLayoutSignatureRef.current = indicatorLayoutSignature;
@@ -410,13 +448,11 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   }, [inputRefs, options.length]);
 
   useEffect(() => {
+    // An explicit zero is a valid CSS target. Borders or min-size can still give it a box.
     const hasMeasuredIndicatorLayout =
-      indicatorLayout.isVisible && indicatorLayout.width > 0 && indicatorLayout.height > 0;
-    const hasSettledFixedIndicatorSize =
-      expectedFixedIndicatorSize === undefined ||
-      (isNearLayoutSize(indicatorLayout.width, expectedFixedIndicatorSize) &&
-        isNearLayoutSize(indicatorLayout.height, expectedFixedIndicatorSize));
-
+      indicatorLayout.isVisible &&
+      (indicatorLayout.width > 0 || indicatorConfig.width === 0) &&
+      (indicatorLayout.height > 0 || indicatorConfig.height === 0);
     if (indicatorMotionState === 'settled') {
       let frame = 0;
       frame = window.requestAnimationFrame(() => {
@@ -431,12 +467,22 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     if (
       indicatorMotionState !== 'initial' ||
       !hasMeasuredIndicatorLayout ||
-      !hasSettledFixedIndicatorSize ||
       typeof window === 'undefined'
     ) {
       if (indicatorMotionState !== 'ready') {
         stableInitialIndicatorLayoutRef.current = null;
       }
+      return;
+    }
+
+    // CSS can constrain the anchor independently of the fixed option. A border
+    // on the label can also leave only its content at the configured size.
+    if (
+      expectedFixedOptionSize !== undefined &&
+      !hasFixedOptionSize(optionRefs.current[activeIndex], expectedFixedOptionSize) &&
+      !hasFixedOptionSize(optionContentRefs.current[activeIndex], expectedFixedOptionSize)
+    ) {
+      stableInitialIndicatorLayoutRef.current = null;
       return;
     }
 
@@ -446,13 +492,13 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
         const measuredIndicatorLayout = measureIndicatorLayout({
           activeIndex,
           centerToOption: indicatorCentersOnOption,
-          indicatorRef,
+          indicatorHeight: indicatorConfig.height,
+          indicatorWidth: indicatorConfig.width,
           inset: indicatorCentersOnOption ? 0 : indicatorInsetPx,
           listRef,
           measureRefs: anchorRefs,
           optionRefs,
           sizeAdjustment: indicatorSizeAdjustment,
-          useRenderedIndicatorSize: hasExplicitIndicatorSize,
         });
 
         if (!measuredIndicatorLayout) {
@@ -504,18 +550,17 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   }, [
     activeIndex,
     anchorRefs,
-    expectedFixedIndicatorSize,
-    hasExplicitIndicatorSize,
+    expectedFixedOptionSize,
     indicatorCentersOnOption,
+    indicatorConfig.height,
+    indicatorConfig.width,
     indicatorInsetPx,
-    indicatorLayout.height,
-    indicatorLayout.isVisible,
-    indicatorLayout.width,
+    indicatorLayout,
     indicatorLayoutSignature,
     indicatorMotionState,
-    indicatorRef,
     indicatorSizeAdjustment,
     listRef,
+    optionContentRefs,
     optionRefs,
   ]);
 
@@ -553,10 +598,12 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     indicatorBorderWidth: indicatorConfig.borderWidth,
     indicatorColor: indicatorOption?.accentColor,
     indicatorCursor: interactiveCursor,
-    indicatorHeight: indicatorConfig.height !== undefined ? indicatorConfig.height : undefined,
+    // Apply new dimensions and their measured position together. During drag,
+    // the layout describes the rendered box, so retain any explicit CSS targets.
+    indicatorHeight: dragLayout ? indicatorConfig.height : undefined,
     indicatorLayout: renderedIndicatorLayout,
     indicatorScale,
-    indicatorWidth: indicatorConfig.width !== undefined ? indicatorConfig.width : undefined,
+    indicatorWidth: dragLayout ? indicatorConfig.width : undefined,
     instanceId,
     listCursor: interactiveCursor,
     listTouchAction,
@@ -606,6 +653,11 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
       data-rsc-option-distribution={optionLayoutConfig.distribution}
       data-rsc-option-sizing={optionLayoutConfig.sizing}
       data-rsc-selection-mode={selectionMode}
+      data-rsc-scrollable-track={
+        trackConfig.layout === 'container' && !trackLayout.visible && trackLayout.scrollable
+          ? 'true'
+          : undefined
+      }
       data-rsc-track-layout={trackConfig.layout}
       data-rsc-track-style={trackConfig.style}
       data-size={size}

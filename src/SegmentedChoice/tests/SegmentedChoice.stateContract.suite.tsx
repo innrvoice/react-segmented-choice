@@ -227,6 +227,7 @@ export function registerSegmentedChoiceStateContractSuite() {
           [
             { value: 'day', label: 'Day' },
             { value: 1, label: 'Week' },
+            { value: BigInt(2), label: 'Month' },
           ] as unknown as React.ComponentProps<typeof SegmentedChoice>['options']
         }
       />
@@ -749,6 +750,7 @@ export function registerSegmentedChoiceStateContractSuite() {
     );
 
     const updatedStyle = getRuntimeStyleElement();
+    expect(updatedStyle).toBe(initialStyle);
     expect(document.head.querySelectorAll('style[data-rsc-runtime="true"]')).toHaveLength(1);
     expect(updatedStyle?.textContent).toContain('#0098eb');
 
