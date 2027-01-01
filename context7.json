@@ -1,0 +1,7 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "react-segmented-choice",
+  "description": "React segmented control for the web with native HTML radio inputs. Select one option by clicking, dragging or using the arrow keys. Supports form submission, RTL layouts, reduced motion, CSS variables and TypeScript.",
+  "excludeFolders": ["patches"],
+  "excludeFiles": ["CHANGELOG.md"]
+}
