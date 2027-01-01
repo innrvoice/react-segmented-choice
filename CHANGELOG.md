@@ -23,12 +23,12 @@ One sentence describing the most important change.
 The control follows the page’s text direction, respects reduced motion and lets people scroll across a draggable control without changing the selection.
 
 - In right-to-left layouts, horizontal arrows follow the options on screen. `Home` and `End` keep array order. The control follows changes to an ancestor’s direction class or `dir`, including text changes under `dir="auto"`.
-- Keep the visible selection and submitted value in sync across form resets. An uncontrolled choice accepts a new selection immediately after reset. Respect cancelled resets and disabled fieldsets.
-- Prevent duplicate `onValueChange` calls on a single tap and accidental selection when a drag is cancelled by a layout change.
+- Keep the selection and submitted value in sync even when a parent stops reset propagation. An uncontrolled choice accepts a new selection immediately after reset. Respect cancelled resets and disabled fieldsets.
+- Prevent duplicate `onValueChange` calls on a single tap. Cancel a drag if a label or description moves or resizes options. Equivalent renders preserve the gesture.
 - Select the tapped option in a scrolled list, including in vertical and right-to-left layouts.
-- Keep keyboard focus on the selected option after dragging. Keep the focus outline visible when options move or a reset leaves focus on a different radio.
-- Center the indicator when options change order, the anchor and option sizes differ or CSS limits the rendered size. Honor CSS minimum sizes even if the configured size is zero.
-- Improve description contrast and selection visibility in forced colors. Honor `prefers-reduced-motion` for indicator movement and resizing.
+- Keep focus on the selected option after dragging. Show the keyboard outline at the edge of a non-looping group, after options move and when reset leaves focus on another radio.
+- Keep the indicator visible and centered after reordering options or limiting the anchor or indicator size with CSS. Honor CSS minimum sizes even if the configured size is zero.
+- Improve description contrast and selection visibility in forced colors. Honor `prefers-reduced-motion` and keep `instant` resizing immediate during drag.
 - Suppress development warnings in production bundles, including browsers without a global `process`.
 
 ## [1.0.12](https://github.com/innrvoice/react-segmented-choice/releases/tag/v1.0.12) — 2026-06-18

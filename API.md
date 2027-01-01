@@ -73,7 +73,7 @@ Field details:
 - `name?: string`: radio group name. If omitted, the component generates a stable internal name.
 - `required?: boolean`: passed to the underlying radio inputs.
 
-Resetting a form restores an uncontrolled choice to its default. A controlled choice follows the parent value, including after `form.reset()`. Set the state in `onReset` if the form should return to a specific value. Cancelling reset with `preventDefault()` preserves an uncontrolled choice. Reset itself does not call `onValueChange`.
+Resetting a form restores an uncontrolled choice to its default. A controlled choice follows the parent value, including after `form.reset()`. Set the state in `onReset` if the form should return to a specific value. Use `preventDefault()` to cancel a reset. Calling `stopPropagation()` alone still allows the form to reset. Reset itself does not call `onValueChange`.
 
 In uncontrolled mode, if you call `form.reset()` and then activate a radio in the same task, the later selection wins. Choosing the restored default leaves the value unchanged. Selecting a different value calls `onValueChange` once, even if that value was selected before the reset.
 
@@ -241,8 +241,7 @@ Defaults:
 - `indicator.content: "none"`
 - `indicator.transition: "smooth"`
 
-During an active drag, changing `options`, `orientation` or `geometry` cancels the in-flight gesture.
-The control clears the preview state and the user can start a new drag after the update.
+Changing the order, values or disabled state of options, the orientation or the geometry cancels an active drag. A label or description edit cancels it when the options move or resize. Rendering equivalent options keeps the gesture active. After cancellation the preview clears and releasing the pointer leaves the selection unchanged.
 
 ### `mode`
 
@@ -312,7 +311,7 @@ When you set `indicator.size`, `indicator.width` or `indicator.height`, centerin
 `indicator.transition` controls selection indicator geometry motion.
 
 - `"smooth"` is the default and animates position and size changes.
-- `"instant"` updates position and size immediately.
+- `"instant"` updates position and size immediately, including during a drag between options of different widths.
 
 The bundled stylesheet respects `prefers-reduced-motion: reduce` even when the transition is set to `"smooth"`. The indicator still follows a drag directly. An explicit `"instant"` remains immediate when the system preference changes.
 

@@ -95,8 +95,9 @@ function resolveShouldRenderAnchor({
   );
 }
 
-function isNearLayoutSize(measured: number, expected: number) {
-  return Math.abs(measured - expected) < 0.5;
+function hasFixedOptionSize(element: HTMLElement | null, size: number) {
+  const rect = element?.getBoundingClientRect();
+  return !!rect && Math.abs(rect.width - size) < 0.5 && Math.abs(rect.height - size) < 0.5;
 }
 
 function getIndicatorLayoutSignature(
@@ -291,19 +292,12 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     ...Object.values(resolvedGeometry),
     optionsSignature,
   ].join('|');
-  // A custom anchor is measured independently from the fixed option. In that
-  // case the two stable layout frames below determine when to reveal it.
-  const expectedFixedIndicatorSize =
-    optionLayoutConfig.size !== undefined &&
+  const expectedFixedOptionSize =
     !hasExplicitIndicatorSize &&
     anchorConfig.width === undefined &&
     anchorConfig.height === undefined &&
     slotProps?.optionAnchor === undefined
-      ? Math.max(
-          optionLayoutConfig.size +
-            (indicatorCentersOnOption ? indicatorSizeAdjustment : -indicatorInsetPx * 2),
-          0
-        )
+      ? optionLayoutConfig.size
       : undefined;
 
   const {
@@ -459,11 +453,6 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
       indicatorLayout.isVisible &&
       (indicatorLayout.width > 0 || indicatorConfig.width === 0) &&
       (indicatorLayout.height > 0 || indicatorConfig.height === 0);
-    const hasSettledFixedIndicatorSize =
-      expectedFixedIndicatorSize === undefined ||
-      (isNearLayoutSize(indicatorLayout.width, expectedFixedIndicatorSize) &&
-        isNearLayoutSize(indicatorLayout.height, expectedFixedIndicatorSize));
-
     if (indicatorMotionState === 'settled') {
       let frame = 0;
       frame = window.requestAnimationFrame(() => {
@@ -478,12 +467,22 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     if (
       indicatorMotionState !== 'initial' ||
       !hasMeasuredIndicatorLayout ||
-      !hasSettledFixedIndicatorSize ||
       typeof window === 'undefined'
     ) {
       if (indicatorMotionState !== 'ready') {
         stableInitialIndicatorLayoutRef.current = null;
       }
+      return;
+    }
+
+    // CSS can constrain the anchor independently of the fixed option. A border
+    // on the label can also leave only its content at the configured size.
+    if (
+      expectedFixedOptionSize !== undefined &&
+      !hasFixedOptionSize(optionRefs.current[activeIndex], expectedFixedOptionSize) &&
+      !hasFixedOptionSize(optionContentRefs.current[activeIndex], expectedFixedOptionSize)
+    ) {
+      stableInitialIndicatorLayoutRef.current = null;
       return;
     }
 
@@ -551,18 +550,17 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   }, [
     activeIndex,
     anchorRefs,
-    expectedFixedIndicatorSize,
+    expectedFixedOptionSize,
     indicatorCentersOnOption,
     indicatorConfig.height,
     indicatorConfig.width,
     indicatorInsetPx,
-    indicatorLayout.height,
-    indicatorLayout.isVisible,
-    indicatorLayout.width,
+    indicatorLayout,
     indicatorLayoutSignature,
     indicatorMotionState,
     indicatorSizeAdjustment,
     listRef,
+    optionContentRefs,
     optionRefs,
   ]);
 

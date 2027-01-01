@@ -2,6 +2,35 @@ import { expect, test } from 'playwright/test';
 
 import { setStoryGeometry } from './setStoryGeometry';
 
+test('a CSS-constrained anchor reveals the ring on a fixed option at first mount', async ({
+  page,
+}) => {
+  // Apply the constraint before the first measurement, while motion is still suppressed.
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
+      .rsc-option { box-sizing: content-box; border: 1px solid transparent; }
+      .rsc-option-anchor { max-width: 32px; max-height: 24px; }
+    `);
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await page.goto('/iframe.html?id=customization-examples--figma-tool-rail&viewMode=story');
+  const option = page.locator('.rsc-option[data-selected="true"]');
+  const anchor = option.locator('.rsc-option-anchor');
+  const indicator = page.locator('.rsc-indicator');
+  await expect(option).toHaveCSS('width', '64px');
+  await expect(anchor).toHaveCSS('width', '32px');
+  await expect(anchor).toHaveCSS('height', '24px');
+  await expect(indicator).toHaveCSS('opacity', '1');
+  // The ring adds its 3px border on each side of the rendered anchor.
+  const ring = (await indicator.boundingBox())!;
+  const target = (await anchor.boundingBox())!;
+  expect(ring.width).toBe(38);
+  expect(ring.height).toBe(30);
+  expect(ring.x + ring.width / 2).toBeCloseTo(target.x + target.width / 2, 1);
+  expect(ring.y + ring.height / 2).toBeCloseTo(target.y + target.height / 2, 1);
+});
+
 test('an explicit overlay follows the rendered border box when CSS limits its size', async ({
   page,
 }) => {

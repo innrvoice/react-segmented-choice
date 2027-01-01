@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   findNearestEnabledIndex,
@@ -14,6 +14,24 @@ import type { SegmentedChoiceOption, SegmentedChoiceValue } from '../SegmentedCh
 import { measureIndicatorLayout } from './useIndicatorLayout';
 
 const DRAG_RELEASED_DURATION_MS = 320;
+
+function optionText(option: HTMLElement | null) {
+  // Moving part of a label into its description can leave the combined text unchanged.
+  return {
+    label: option?.querySelector('.rsc-option-label')?.textContent,
+    description: option?.querySelector('.rsc-option-description')?.textContent,
+  };
+}
+
+// Layout offsets ignore scrolling and visual transforms on :active or preview.
+function optionBox(option: HTMLElement | null) {
+  return {
+    x: option?.offsetLeft,
+    y: option?.offsetTop,
+    width: option?.offsetWidth,
+    height: option?.offsetHeight,
+  };
+}
 
 function preventNativeLabelActivation(list: HTMLDivElement) {
   // The drag handler owns this press, even if the drag is later cancelled.
@@ -113,6 +131,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const lastDirectionRef = useRef<-1 | 0 | 1>(0);
   const dragOriginRef = useRef<{
     layout: RelativeBoxLayout;
+    boxes: ReturnType<typeof optionBox>[];
+    texts: ReturnType<typeof optionText>[];
     startsFromListSurface: boolean;
   } | null>(null);
 
@@ -259,6 +279,42 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     reset();
   }, [releaseActivePointerCapture, reset]);
 
+  const textChangedLayout = useCallback(() => {
+    const origin = dragOriginRef.current;
+    if (!origin) return false;
+    const labels = optionRefs.current;
+    // A theme may change the size of the pressed or previewed label itself.
+    const changed = origin.texts.some((start, index) => {
+      const text = optionText(labels[index]);
+      return text.label !== start.label || text.description !== start.description;
+    });
+    if (!changed) return false;
+    return origin.boxes.some((start, index) => {
+      const box = optionBox(labels[index]);
+      return (
+        box.x !== start.x ||
+        box.y !== start.y ||
+        box.width !== start.width ||
+        box.height !== start.height
+      );
+    });
+  }, [optionRefs]);
+
+  useLayoutEffect(() => {
+    if (!dragging) return;
+    const check = () => {
+      if (textChangedLayout()) cancelDrag();
+    };
+    check();
+    // Equal sizing can settle after the render that changed the text.
+    if (!dragOriginRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    for (const option of optionRefs.current) {
+      if (option) observer.observe(option);
+    }
+    return () => observer.disconnect();
+  }, [cancelDrag, dragging, optionRefs, options, textChangedLayout]);
+
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (disabled || !draggable || event.button !== 0) {
@@ -336,7 +392,12 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
           })
         : pointerCoordinate;
       lastCoordinateRef.current = initialCoordinateRef.current;
-      dragOriginRef.current = { layout: initialLayout, startsFromListSurface };
+      dragOriginRef.current = {
+        layout: initialLayout,
+        boxes: optionRefs.current.map(optionBox),
+        texts: optionRefs.current.map(optionText),
+        startsFromListSurface,
+      };
       const initialProjection = startsFromListSurface ? getProjection(pointerCoordinate) : null;
       const initialDragPreviewing = initialProjection !== null;
 
@@ -415,7 +476,8 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         return;
       }
 
-      if (isInputDisabled(initialIndexRef.current)) {
+      // A release can precede the next ResizeObserver delivery.
+      if (isInputDisabled(initialIndexRef.current) || textChangedLayout()) {
         cancelDrag();
         return;
       }
@@ -448,6 +510,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       releaseActivePointerCapture,
       reset,
       startDragReleased,
+      textChangedLayout,
     ]
   );
 

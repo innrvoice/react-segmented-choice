@@ -184,7 +184,8 @@
   pointer-events: auto;
 }
 
-.rsc-root[data-dragging='true'][data-rsc-drag-previewing='true'] .rsc-indicator {
+/* Keep the same specificity as instant so it also wins during a drag. */
+.rsc-root:where([data-dragging='true'])[data-rsc-drag-previewing='true'] .rsc-indicator {
   transition:
     width 180ms cubic-bezier(0.24, 1, 0.32, 1),
     height 180ms cubic-bezier(0.24, 1, 0.32, 1),

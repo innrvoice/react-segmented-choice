@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SegmentedChoice } from '../SegmentedChoice';
 import { baseOptions, getRadio } from './SegmentedChoice.test.shared';
-import { setElementRect, setRectsForAxis } from './SegmentedChoice.testUtils';
+import {
+  setElementRect,
+  setRectsForAxis,
+  triggerResizeObservers,
+} from './SegmentedChoice.testUtils';
 
 function expectSelection(form: HTMLFormElement, value: string) {
   expect(form.querySelector('input:checked')?.getAttribute('value')).toBe(value);
@@ -46,6 +50,44 @@ describe('SegmentedChoice form reset', () => {
         fireEvent.click(screen.getByRole('button'));
       }
       expectSelection(form, method === 'parent' ? 'day' : 'month');
+      expect(onChange).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([false, true])(
+    'handles a stopped reset only for its own form (cancel=%s)',
+    async cancel => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <div
+          onResetCapture={event => {
+            event.stopPropagation();
+            if (cancel) event.preventDefault();
+          }}
+        >
+          <form>
+            <SegmentedChoice
+              ariaLabel="Range"
+              options={baseOptions}
+              name="period"
+              defaultValue="week"
+              onValueChange={onChange}
+            />
+          </form>
+          <form />
+        </div>
+      );
+      const [form, other] = Array.from(container.querySelectorAll('form'));
+      fireEvent.click(getRadio('Month'));
+      const reset = (target: HTMLFormElement) =>
+        act(async () => {
+          target.reset();
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+      await reset(other);
+      expectSelection(form, 'month');
+      await reset(form);
+      expectSelection(form, cancel ? 'month' : 'week');
       expect(onChange).toHaveBeenCalledTimes(1);
     }
   );
@@ -234,6 +276,94 @@ function setupDrag() {
 }
 
 describe('SegmentedChoice pointer commits', () => {
+  it.each(['ArrowLeft', 'ArrowUp'])('reveals keyboard focus at a non-looping edge on %s', key => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedChoice
+        ariaLabel="Range"
+        options={baseOptions}
+        loop={false}
+        onValueChange={onChange}
+      />
+    );
+    const drag = setupDrag();
+    const day = getRadio('Day');
+    const label = day.closest('label')!;
+    fireEvent.pointerDown(label, { button: 0, pointerId: 1, clientX: 40 });
+    fireEvent.pointerUp(drag.root.querySelector('.rsc-list')!, { pointerId: 1, clientX: 40 });
+    expect(document.activeElement).toBe(day);
+    expect(label.dataset.focusVisible).toBe('false');
+    fireEvent.keyDown(day, { key });
+    expect(document.activeElement).toBe(day);
+    expect(label.dataset.focusVisible).toBe('true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['observer', 'release'])('cancels a late resize detected by %s', detection => {
+    const onChange = vi.fn();
+    const choice = (description?: string) => (
+      <SegmentedChoice
+        ariaLabel="Range"
+        options={[
+          { ...baseOptions[0], label: description ? 'Day' : 'Daytime', description },
+          ...baseOptions.slice(1),
+        ]}
+        defaultValue="week"
+        onValueChange={onChange}
+      />
+    );
+    const { rerender } = render(choice());
+    const drag = setupDrag();
+    drag.start();
+    drag.move();
+    // The same text in two rows can change layout after the initial render.
+    rerender(choice('time'));
+    expect(drag.root.dataset.dragging).toBe('true');
+    Object.defineProperty(drag.root.querySelector('label')!, 'offsetWidth', { value: 140 });
+    if (detection === 'observer') {
+      act(() => triggerResizeObservers());
+      expect(drag.root.dataset.dragging).toBe('false');
+    }
+    drag.end();
+    expect(onChange).not.toHaveBeenCalled();
+    expect((getRadio('Week') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it.each(['width', 'position', 'unchanged'])(
+    'checks the rendered option boxes when text changes mid-drag (%s)',
+    change => {
+      const onChange = vi.fn();
+      const choice = (label: string) => (
+        <form>
+          <SegmentedChoice
+            ariaLabel="Range"
+            name="period"
+            options={[{ ...baseOptions[0], label }, ...baseOptions.slice(1)]}
+            defaultValue="week"
+            optionSizing="content"
+            onValueChange={onChange}
+          />
+        </form>
+      );
+      const { container, rerender } = render(choice('Day'));
+      const drag = setupDrag();
+      drag.start();
+      drag.move();
+      rerender(choice('Day'));
+      expect(drag.root.dataset.dragging).toBe('true');
+      const labels = drag.root.querySelectorAll('label');
+      if (change === 'width') Object.defineProperty(labels[0], 'offsetWidth', { value: 220 });
+      if (change === 'position') Object.defineProperty(labels[1], 'offsetLeft', { value: 100 });
+      rerender(choice('Today'));
+      const unchanged = change === 'unchanged';
+      expect(drag.root.dataset.dragging).toBe(String(unchanged));
+      if (!unchanged) expect(drag.root.querySelector('[data-previewed="true"]')).toBeNull();
+      drag.end();
+      expect(onChange.mock.calls).toEqual(unchanged ? [['month']] : []);
+      expectSelection(container.querySelector('form')!, unchanged ? 'month' : 'week');
+    }
+  );
+
   it.each([
     ['horizontal', 'ltr', 66, 2],
     ['horizontal', 'rtl', -66, 2],

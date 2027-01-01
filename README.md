@@ -364,8 +364,9 @@ pnpm test:visual:update
 - Native radio inputs and radiogroup semantics
 - In a right-to-left layout, Left moves to the next option. Keep the original array order. Home and End select the first and last enabled options in the array.
 - The control follows changes to an ancestor's `dir` or direction class, including text changes that switch the direction of a `dir="auto"` container.
-- With `prefers-reduced-motion: reduce`, the indicator moves and resizes without animation. An explicit `geometry.indicator.transition: "instant"` also works without a system preference.
+- With `prefers-reduced-motion: reduce`, the indicator moves and resizes without animation. Set `geometry.indicator.transition` to `"instant"` for the same behavior during selection and drag regardless of the system preference.
 - Swipe vertically across a horizontal control to scroll the page. A drag along the control selects an option.
+- If new labels or descriptions move or resize options during a drag, the gesture is cancelled. Rendering equivalent options keeps the drag active.
 - Disabled options skipped in keyboard navigation
 - Keep each option's `value` stable so keyboard focus stays with the same radio when its position in the group changes.
 - Pass `name` to include the choice in form submissions. To reset a controlled choice to a specific value, update its parent state in the form's `onReset` handler.

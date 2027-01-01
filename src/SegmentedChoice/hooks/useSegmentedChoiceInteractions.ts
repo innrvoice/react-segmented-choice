@@ -187,6 +187,9 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
       event.preventDefault();
       if (nextIndex >= 0) {
         commitIndex(nextIndex, { focus: true });
+      } else {
+        // At a non-looping edge no focus event follows the switch from pointer to keyboard.
+        setFocusVisibleIndex(index);
       }
     },
     [commitIndex, loop, markKeyboardInteraction, optionRefs, options, rtl]
@@ -225,7 +228,11 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
       return;
     }
 
+    // React capture handlers can stop propagation before reset reaches the form.
+    // Listen in the form's own tree, including when mounted in a shadow root.
+    const resetRoot = form.getRootNode();
     const handleReset = (event: Event) => {
+      if (event.target !== form) return;
       // A trusted reset can run microtasks before ancestor listeners cancel it.
       pendingResets.current ??= new Set();
       pendingResets.current.add(event);
@@ -247,10 +254,10 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
     };
 
     const root = rootRef.current;
-    form.addEventListener('reset', handleReset);
+    resetRoot.addEventListener('reset', handleReset, true);
     root?.addEventListener('input', handleInput);
     return () => {
-      form.removeEventListener('reset', handleReset);
+      resetRoot.removeEventListener('reset', handleReset, true);
       root?.removeEventListener('input', handleInput);
     };
   }, [commitIndex, isControlled, options]);

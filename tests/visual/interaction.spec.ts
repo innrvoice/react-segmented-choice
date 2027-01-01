@@ -1,6 +1,6 @@
 import { expect, test } from 'playwright/test';
 
-import { setStoryGeometry } from './setStoryGeometry';
+import { setStoryArgs, setStoryGeometry } from './setStoryGeometry';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story');
@@ -94,6 +94,67 @@ for (const { size, offset } of [
     await expect(anchor).toHaveCSS('outline-offset', offset);
   });
 }
+
+test('visual feedback on press and preview preserves selection gestures', async ({ page }) => {
+  await page.addStyleTag({
+    content: `
+      .rsc-option:active { transform: scale(.94); border: 1px solid; }
+      .rsc-option[data-previewed="true"] { transform: translateY(-1px); padding-left: 4px; }
+    `,
+  });
+  const labels = page.locator('.rsc-option');
+  await labels.last().click();
+  await expect(labels.last().locator('input')).toBeChecked();
+  await labels.first().hover();
+  await page.mouse.down();
+  await labels.nth(1).hover();
+  await expect(labels.nth(1)).toHaveAttribute('data-previewed', 'true');
+  await page.mouse.up();
+  await expect(labels.nth(1).locator('input')).toBeChecked();
+});
+
+test('instant drag follows unequal widths and cancels on a text reflow', async ({ page }) => {
+  const root = page.getByRole('radiogroup');
+  const options = [
+    { value: 'board', label: 'Board' },
+    { value: 'list', label: 'A much longer list' },
+    { value: 'timeline', label: 'Timeline' },
+  ];
+  await setStoryArgs(page, {
+    options,
+    optionSizing: 'content',
+    geometry: { indicator: { transition: 'instant' } },
+  });
+  await expect(root).toHaveAttribute('data-rsc-indicator-transition', 'instant');
+  const labels = root.locator('.rsc-option');
+  const indicator = root.locator('.rsc-indicator');
+  const first = (await labels.first().boundingBox())!;
+  const second = (await labels.nth(1).boundingBox())!;
+  expect(second.width).toBeGreaterThan(first.width);
+  await labels.last().click();
+  await expect(labels.last().locator('input')).toBeChecked();
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+  await expect(labels.nth(1)).toHaveAttribute('data-previewed', 'true');
+  const geometryTransition = /(?:^|,\s*)(?:width|height|transform)(?:,|$)/;
+  await expect(indicator).not.toHaveCSS('transition-property', geometryTransition);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(indicator).toHaveCSS('transition-property', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(indicator).toHaveCSS('transition-property', /opacity/);
+  await expect(indicator).not.toHaveCSS('transition-property', geometryTransition);
+
+  await setStoryArgs(page, {
+    options: [{ ...options[0], label: 'An expanded board description' }, ...options.slice(1)],
+  });
+  await expect(labels.first()).toContainText('An expanded board description');
+  await expect(root).toHaveAttribute('data-dragging', 'false');
+  await page.mouse.up();
+  await expect(labels.last().locator('input')).toBeChecked();
+  await labels.first().click();
+  await expect(labels.first().locator('input')).toBeChecked();
+});
 
 test('reduced motion removes indicator travel and resizing', async ({ page }) => {
   const indicator = page.locator('.rsc-indicator');
