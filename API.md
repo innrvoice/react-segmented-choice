@@ -75,7 +75,9 @@ Field details:
 
 Resetting a form restores an uncontrolled choice to its default. A controlled choice follows the parent value, including after `form.reset()`. Set the state in `onReset` if the form should return to a specific value. Cancelling reset with `preventDefault()` preserves an uncontrolled choice. Reset itself does not call `onValueChange`.
 
-If you call `form.reset()` and then activate a radio in the same task, the later selection wins. Choosing the restored default leaves the value unchanged. Selecting a different value calls `onValueChange` once, even if that value was selected before the reset.
+In uncontrolled mode, if you call `form.reset()` and then activate a radio in the same task, the later selection wins. Choosing the restored default leaves the value unchanged. Selecting a different value calls `onValueChange` once, even if that value was selected before the reset.
+
+In controlled mode, the parent owns the selected value. Wait for the parent's reset update to render before activating a radio programmatically. The example below sets the period to Week on reset.
 
 ```tsx
 const [period, setPeriod] = useState('week');

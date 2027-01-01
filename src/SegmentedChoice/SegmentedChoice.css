@@ -404,8 +404,14 @@
 .rsc-root[data-rsc-selection-mode='overlay']
   .rsc-option[data-focus-visible='true']
   .rsc-option-anchor {
+  /* Keep the ring inside the clipping box, with the usual gap for small anchors. */
+  --_rsc-focus-box: var(--_rsc-option-size, var(--rsc-option-min-size));
+  --_rsc-focus-anchor: max(
+    var(--_rsc-anchor-width, var(--_rsc-focus-box)),
+    var(--_rsc-anchor-height, var(--_rsc-focus-box))
+  );
   outline: 2px solid var(--rsc-focus-ring-color);
-  outline-offset: 2px;
+  outline-offset: clamp(-2px, (var(--_rsc-focus-box) - var(--_rsc-focus-anchor)) / 2 - 2px, 2px);
 }
 
 .rsc-root[data-rsc-selection-mode='overlay']

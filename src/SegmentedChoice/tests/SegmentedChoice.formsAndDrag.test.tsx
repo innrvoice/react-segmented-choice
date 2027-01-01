@@ -234,6 +234,55 @@ function setupDrag() {
 }
 
 describe('SegmentedChoice pointer commits', () => {
+  it.each([
+    ['horizontal', 'ltr', 66],
+    ['horizontal', 'rtl', -66],
+    ['vertical', 'ltr', 66],
+  ] as const)('commits the tapped value in a scrolled %s %s list', (orientation, dir, scroll) => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <form dir={dir}>
+        <SegmentedChoice
+          ariaLabel="Range"
+          name="period"
+          orientation={orientation}
+          options={baseOptions}
+          defaultValue="day"
+          onValueChange={onChange}
+        />
+      </form>
+    );
+    const list = container.querySelector('.rsc-list')!;
+    const labels = Array.from(list.querySelectorAll('label'));
+    const horizontal = orientation === 'horizontal';
+    setElementRect(list, {
+      left: 0,
+      top: 0,
+      width: horizontal ? 150 : 40,
+      height: horizontal ? 40 : 150,
+    });
+    if (horizontal) list.scrollLeft = scroll;
+    else list.scrollTop = scroll;
+    // Three 72px options at the far end of a 150px viewport.
+    const rtl = dir === 'rtl';
+    setRectsForAxis(rtl ? [...labels].reverse() : labels, orientation, {
+      gap: 0,
+      size: 72,
+      start: rtl ? 0 : -scroll,
+    });
+    const point = {
+      pointerId: 1,
+      pointerType: 'touch',
+      button: 0,
+      clientX: horizontal ? (rtl ? 36 : 114) : 20,
+      clientY: horizontal ? 20 : 114,
+    };
+    fireEvent.pointerDown(labels[2], point);
+    fireEvent.pointerUp(list, point);
+    expectSelection(container.querySelector('form')!, 'month');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('month');
+  });
+
   it('does not move focus to an unselected option when a touch turns into scrolling', () => {
     render(<SegmentedChoice ariaLabel="Range" options={baseOptions} defaultValue="month" />);
     const { root } = setupDrag();

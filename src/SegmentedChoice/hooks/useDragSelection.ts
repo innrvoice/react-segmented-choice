@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   findNearestEnabledIndex,
@@ -117,10 +117,6 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     x: number;
     y: number;
   } | null>(null);
-  const optionsSignature = useMemo(
-    () => options.map(option => `${option.value}:${option.disabled ? '1' : '0'}`).join('|'),
-    [options]
-  );
 
   const clearDragReleasedTimeout = useCallback(() => {
     if (dragReleasedTimeoutRef.current === null) {
@@ -508,7 +504,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
 
   useEffect(() => {
     cancelDrag();
-  }, [cancelDrag, disabled, draggable, layoutKey, optionsSignature]);
+  }, [cancelDrag, disabled, draggable, layoutKey]);
 
   return {
     dragLayout,

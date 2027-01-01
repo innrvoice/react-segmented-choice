@@ -23,10 +23,11 @@ One sentence describing the most important change.
 The control follows the page’s text direction, respects reduced motion and lets people scroll across a draggable control without changing the selection.
 
 - In right-to-left layouts, horizontal arrows follow the options on screen. `Home` and `End` keep array order. The control follows changes to an ancestor’s direction class or `dir`, including text changes under `dir="auto"`.
-- Keep the visible selection and submitted value in sync across form resets, including a new choice made immediately after a reset. Respect cancelled resets and disabled fieldsets.
+- Keep the visible selection and submitted value in sync across form resets. An uncontrolled choice accepts a new selection immediately after reset. Respect cancelled resets and disabled fieldsets.
 - Prevent duplicate `onValueChange` calls on a single tap and accidental selection when a drag is cancelled by a layout change.
-- Keep keyboard focus on the selected option after dragging. Keep the focus outline on the correct radio when options move.
-- Center the indicator when the anchor and option sizes differ, the layout changes or CSS limits the rendered size.
+- Select the tapped option in a scrolled list, including in vertical and right-to-left layouts.
+- Keep keyboard focus on the selected option after dragging. Keep the focus outline visible when options move or a reset leaves focus on a different radio.
+- Center the indicator when options change order, the anchor and option sizes differ or CSS limits the rendered size. Honor CSS minimum sizes even if the configured size is zero.
 - Improve description contrast and selection visibility in forced colors. Honor `prefers-reduced-motion` for indicator movement and resizing.
 - Suppress development warnings in production bundles, including browsers without a global `process`.
 

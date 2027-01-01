@@ -22,6 +22,35 @@ function measure(container: HTMLElement, centers: number[], width = 48, height =
 }
 
 describe('SegmentedChoice layout changes', () => {
+  it('remeasures a selected option when its siblings change order but its index stays the same', async () => {
+    const options = [
+      { value: 'a', label: 'A' },
+      { value: 'mid', label: 'Middle' },
+      { value: 'long', label: 'A much longer label' },
+    ];
+    const props = { ariaLabel: 'Range', defaultValue: 'mid', optionSizing: 'content' } as const;
+    const { container, rerender } = render(<SegmentedChoice {...props} options={options} />);
+    const root = container.querySelector<HTMLElement>('.rsc-root')!;
+    const middle = getRadio('Middle');
+    const option = middle.closest('.rsc-option')!;
+    setElementRect(container.querySelector('.rsc-list')!, {
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 48,
+    });
+    setElementRect(option, { left: 40, top: 0, width: 80, height: 48 });
+    triggerResizeObservers();
+    await waitFor(() => expect(root.dataset.rscIndicatorMotion).toBeUndefined());
+    expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('40px,0px');
+
+    // The keyed DOM elements keep their sizes, so no ResizeObserver fires.
+    setElementRect(option, { left: 180, top: 0, width: 80, height: 48 });
+    rerender(<SegmentedChoice {...props} options={[...options].reverse()} />);
+    expect(container.querySelector('input:checked')).toBe(middle);
+    expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('180px,0px');
+  });
+
   it('keeps the keyboard outline on the same radio when its index changes', () => {
     const props = { ariaLabel: 'Range', defaultValue: 'week' } as const;
     const { container, rerender } = render(<SegmentedChoice {...props} options={baseOptions} />);
@@ -88,6 +117,28 @@ describe('SegmentedChoice layout changes', () => {
     expect(getCssVar(root, '--_rsc-track-x')).toBe('50px');
     expect(getCssVar(root, '--_rsc-track-width')).toBe('200px');
     expect(getCssVar(root, '--_rsc-indicator-transform')).toContain('26px,8px');
+  });
+
+  it.each([
+    [0, 0],
+    [0, 20],
+    [30, 0],
+  ])('settles an explicit %dx%d target without overriding CSS sizing', async (width, height) => {
+    const { container } = render(
+      <SegmentedChoice
+        ariaLabel="Range"
+        options={baseOptions}
+        defaultValue="week"
+        geometry={{ mode: 'overlay', indicator: { width, height } }}
+      />
+    );
+    const root = container.querySelector<HTMLElement>('.rsc-root')!;
+    measure(container, [24, 150, 276]);
+    triggerResizeObservers();
+    await waitFor(() => expect(root.dataset.rscIndicatorMotion).toBeUndefined());
+    expect(getCssVar(root, '--_rsc-indicator-opacity')).toBe('1');
+    expect(getCssVar(root, '--_rsc-indicator-width')).toBe(width + 'px');
+    expect(getCssVar(root, '--_rsc-indicator-height')).toBe(height + 'px');
   });
 
   it('centers the new explicit size even while the rendered indicator has its previous size', async () => {

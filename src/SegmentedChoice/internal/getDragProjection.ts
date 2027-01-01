@@ -56,11 +56,13 @@ export function getDragProjection({
     (orientation === 'horizontal' ? initialLayout.x : initialLayout.y) +
     initialPrimarySize / 2 +
     delta;
-  const maxInitialOffset =
-    orientation === 'horizontal'
-      ? Math.max(listRect.width - initialLayout.width, 0)
-      : Math.max(listRect.height - initialLayout.height, 0);
-  const initialPrimaryOffset = clamp(projectedCenter - initialPrimarySize / 2, 0, maxInitialOffset);
+  // Layout offsets are in scroll content coordinates. In RTL the visible
+  // horizontal range can start at a negative scrollLeft.
+  const start = orientation === 'horizontal' ? scrollLeft : scrollTop;
+  const extent = orientation === 'horizontal' ? listRect.width : listRect.height;
+  const visibleOffset = (size: number) =>
+    clamp(projectedCenter - size / 2, start, start + Math.max(extent - size, 0));
+  const initialPrimaryOffset = visibleOffset(initialPrimarySize);
 
   let layout = {
     ...initialLayout,
@@ -88,15 +90,7 @@ export function getDragProjection({
     if (previewLayout) {
       const previewPrimarySize =
         orientation === 'horizontal' ? previewLayout.width : previewLayout.height;
-      const maxPreviewOffset =
-        orientation === 'horizontal'
-          ? Math.max(listRect.width - previewLayout.width, 0)
-          : Math.max(listRect.height - previewLayout.height, 0);
-      const previewPrimaryOffset = clamp(
-        projectedCenter - previewPrimarySize / 2,
-        0,
-        maxPreviewOffset
-      );
+      const previewPrimaryOffset = visibleOffset(previewPrimarySize);
 
       layout = {
         ...previewLayout,

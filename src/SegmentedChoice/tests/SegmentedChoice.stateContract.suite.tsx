@@ -227,6 +227,7 @@ export function registerSegmentedChoiceStateContractSuite() {
           [
             { value: 'day', label: 'Day' },
             { value: 1, label: 'Week' },
+            { value: BigInt(2), label: 'Month' },
           ] as unknown as React.ComponentProps<typeof SegmentedChoice>['options']
         }
       />

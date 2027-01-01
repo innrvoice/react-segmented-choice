@@ -271,8 +271,15 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     selectionMode,
     trackLayout: trackConfig.layout,
   });
-  // These values can move an option without triggering ResizeObserver. Compare
-  // the normalized primitives so inline geometry objects don't cancel a drag.
+  // Reordering differently sized siblings can move the same selected index
+  // without resizing any DOM node. Equivalent inline options must stay stable.
+  const optionsSignature = useMemo(
+    () =>
+      JSON.stringify(
+        options.map(option => [stringifyValue(option.value), Boolean(option.disabled)])
+      ),
+    [options]
+  );
   const layoutKey = [
     rtl,
     orientation,
@@ -282,6 +289,7 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
     optionLayoutSizing,
     shouldRenderAnchor,
     ...Object.values(resolvedGeometry),
+    optionsSignature,
   ].join('|');
   // A custom anchor is measured independently from the fixed option. In that
   // case the two stable layout frames below determine when to reveal it.
@@ -446,8 +454,11 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
   }, [inputRefs, options.length]);
 
   useEffect(() => {
+    // An explicit zero is a valid CSS target. Borders or min-size can still give it a box.
     const hasMeasuredIndicatorLayout =
-      indicatorLayout.isVisible && indicatorLayout.width > 0 && indicatorLayout.height > 0;
+      indicatorLayout.isVisible &&
+      (indicatorLayout.width > 0 || indicatorConfig.width === 0) &&
+      (indicatorLayout.height > 0 || indicatorConfig.height === 0);
     const hasSettledFixedIndicatorSize =
       expectedFixedIndicatorSize === undefined ||
       (isNearLayoutSize(indicatorLayout.width, expectedFixedIndicatorSize) &&

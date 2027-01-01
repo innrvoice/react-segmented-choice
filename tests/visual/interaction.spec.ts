@@ -17,6 +17,39 @@ test('hover preserves the outline of the keyboard-focused option', async ({ page
   await expect(option).toHaveCSS('outline-width', '2px');
 });
 
+for (const { size, offset } of [
+  { size: undefined, offset: '-2px' },
+  { size: 48, offset: '-2px' },
+  { size: 12, offset: '2px' },
+]) {
+  test(`overlay focus stays visible on a ${size ?? 'full'} anchor when selection differs`, async ({
+    page,
+  }) => {
+    const args =
+      'geometry.mode:overlay;geometry.indicator.content:clone-active;geometry.optionSize:48';
+    const anchorSize = size ? `;geometry.anchor.size:${size}` : '';
+    await page.goto(
+      `/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story&args=${args}${anchorSize}`
+    );
+    const radios = page.getByRole('radio');
+    const indicator = page.locator('.rsc-indicator');
+    await expect(indicator).toHaveCSS('opacity', '1');
+    await radios.first().press('Home');
+    await expect(indicator).toHaveCSS('outline-width', '2px');
+    await expect(indicator).toHaveCSS('outline-offset', '2px');
+
+    // A reset can leave keyboard focus on a different radio from the checked one.
+    await radios.nth(1).focus();
+    await expect(radios.first()).toBeChecked();
+    await expect(radios.nth(1)).toBeFocused();
+    await expect(indicator).toHaveCSS('outline-style', 'none');
+    const anchor = page.locator('.rsc-option').nth(1).locator('.rsc-option-anchor');
+    await expect(anchor).toHaveCSS('width', `${size ?? 48}px`);
+    await expect(anchor).toHaveCSS('outline-width', '2px');
+    await expect(anchor).toHaveCSS('outline-offset', offset);
+  });
+}
+
 test('reduced motion removes indicator travel and resizing', async ({ page }) => {
   const indicator = page.locator('.rsc-indicator');
   await page.emulateMedia({ reducedMotion: 'reduce' });
