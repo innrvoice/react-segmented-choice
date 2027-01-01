@@ -312,6 +312,32 @@ describe('SegmentedChoice pointer commits', () => {
     }
   );
 
+  it('uses the tap position in a gap when the selected option is scrolled above the list', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <SegmentedChoice
+        ariaLabel="Range"
+        orientation="vertical"
+        options={baseOptions}
+        defaultValue="day"
+        onValueChange={onChange}
+      />
+    );
+    const list = container.querySelector('.rsc-list')!;
+    setElementRect(list, { left: 0, top: 0, width: 40, height: 150 });
+    list.scrollTop = 90;
+    setRectsForAxis(Array.from(list.querySelectorAll('label')), 'vertical', {
+      start: -90,
+      size: 60,
+      gap: 30,
+    });
+    // Week ends at 60px and Month begins at 90px.
+    const point = { pointerId: 1, pointerType: 'touch', button: 0, clientX: 20, clientY: 85 };
+    fireEvent.pointerDown(list, point);
+    fireEvent.pointerUp(list, point);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('month');
+  });
+
   it('does not move focus to an unselected option when a touch turns into scrolling', () => {
     render(<SegmentedChoice ariaLabel="Range" options={baseOptions} defaultValue="month" />);
     const { root } = setupDrag();
@@ -322,6 +348,24 @@ describe('SegmentedChoice pointer commits', () => {
     fireEvent.pointerCancel(root.querySelector('.rsc-list')!, pointer);
     expect(document.activeElement).toBe(month);
     expect((month as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('cancels a drag on the first move after a fieldset becomes disabled', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <fieldset>
+        <SegmentedChoice ariaLabel="Range" options={baseOptions} onValueChange={onChange} />
+      </fieldset>
+    );
+    const fieldset = container.querySelector('fieldset')!;
+    const drag = setupDrag();
+    drag.start();
+    fieldset.disabled = true;
+    drag.move();
+    expect(drag.root.dataset.dragging).toBe('false');
+    fieldset.disabled = false;
+    drag.end();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('respects fieldset disablement before and during a drag, then accepts input again', () => {

@@ -1,7 +1,8 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import React, { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { useListDirection } from '../hooks/useObservedMeasurement';
 import { SegmentedChoice } from '../SegmentedChoice';
 import { baseOptions, getCssVar, getRadio } from './SegmentedChoice.test.shared';
 import { setElementRect, triggerResizeObservers } from './SegmentedChoice.testUtils';
@@ -22,6 +23,87 @@ function measure(container: HTMLElement, centers: number[], width = 48, height =
 }
 
 describe('SegmentedChoice layout changes', () => {
+  it('shares an auto-direction ancestor until the last list unmounts', async () => {
+    const first = React.createRef<HTMLDivElement>();
+    const second = React.createRef<HTMLDivElement>();
+    const { container } = render(
+      <div dir="auto">
+        <span>English</span>
+        <div ref={first} />
+        <div ref={second} />
+      </div>
+    );
+    const host = container.firstElementChild!;
+    const text = host.querySelector('span')!.firstChild!;
+    const firstDirection = renderHook(() => useListDirection(first, true));
+    const secondDirection = renderHook(() => useListDirection(second, true));
+    const readStyle = vi.spyOn(window, 'getComputedStyle');
+    const changeText = (value: string) =>
+      act(async () => {
+        text.nodeValue = value;
+      });
+
+    await changeText('English again');
+    expect(readStyle).not.toHaveBeenCalled();
+    await changeText('שלום');
+    expect(firstDirection.result.current).toBe(true);
+    expect(secondDirection.result.current).toBe(true);
+    firstDirection.unmount();
+    await changeText('English');
+    expect(secondDirection.result.current).toBe(false);
+    secondDirection.unmount();
+    const matches = vi.spyOn(host, 'matches');
+    await changeText('שלום');
+    expect(matches).not.toHaveBeenCalled();
+  });
+
+  it('reads the initial inherited direction even without live mutation tracking', () => {
+    const list = React.createRef<HTMLDivElement>();
+    render(
+      <div dir="rtl">
+        <div ref={list} />
+      </div>
+    );
+    vi.stubGlobal('MutationObserver', undefined);
+    const { result } = renderHook(() => useListDirection(list, true));
+    expect(result.current).toBe(true);
+  });
+
+  it('batches direction class changes and cancels a pending read on unmount', async () => {
+    const list = React.createRef<HTMLDivElement>();
+    const { container } = render(
+      <div>
+        <div ref={list} />
+      </div>
+    );
+    const host = container.firstElementChild!;
+    const style = document.createElement('style');
+    style.textContent = '.rtl-list > div { direction: rtl; }';
+    container.append(style);
+    vi.useFakeTimers();
+    try {
+      const { result, unmount } = renderHook(() => useListDirection(list, true));
+      const readStyle = vi.spyOn(window, 'getComputedStyle');
+      await act(async () => {
+        host.className = 'pending';
+        await Promise.resolve();
+        host.className = 'rtl-list';
+      });
+      act(() => vi.advanceTimersToNextFrame());
+      expect(result.current).toBe(true);
+      expect(readStyle).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        host.className = '';
+      });
+      unmount();
+      vi.advanceTimersToNextFrame();
+      expect(readStyle).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('remeasures a selected option when its siblings change order but its index stays the same', async () => {
     const options = [
       { value: 'a', label: 'A' },
