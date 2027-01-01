@@ -92,6 +92,47 @@ test.describe('touch selection at the scroll boundary', () => {
   });
 });
 
+for (const optionSizing of ['equal', 'content'] as const) {
+  test(`a short label and its focus outline fill a mixed-height row with ${optionSizing} sizing`, async ({
+    page,
+  }) => {
+    await setStoryArgs(page, {
+      optionSizing,
+      options: [
+        { value: 'list', label: 'Day' },
+        { value: 'board', label: 'Week', description: 'Seven days' },
+        { value: 'timeline', label: 'Month' },
+      ],
+    });
+    await expect(page.getByText('Seven days')).toBeVisible();
+    const month = page.getByRole('radio', { name: 'Month' });
+    await month.press('End');
+    await expect(month).toBeFocused();
+    await expect(month).toBeChecked();
+    const option = page.locator('.rsc-option[data-focus-visible="true"]');
+    await expect(option.locator('.rsc-option-content')).toHaveCSS('outline-style', 'solid');
+    await expect
+      .poll(() =>
+        option.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const ring = el.querySelector('.rsc-option-content')!.getBoundingClientRect();
+          const label = el.querySelector('.rsc-option-label')!.getBoundingClientRect();
+          const indicator = el
+            .parentElement!.querySelector('.rsc-indicator')!
+            .getBoundingClientRect();
+          return Math.max(
+            Math.abs(ring.top - box.top),
+            Math.abs(ring.bottom - box.bottom),
+            Math.abs(indicator.top - ring.top),
+            Math.abs(indicator.bottom - ring.bottom),
+            Math.abs(label.top + label.height / 2 - (box.top + box.height / 2))
+          );
+        })
+      )
+      .toBeLessThan(1);
+  });
+}
+
 test('hover preserves the outline of the keyboard-focused option', async ({ page }) => {
   await page.getByRole('radio').first().press('ArrowRight');
   const option = page.locator('.rsc-option[data-focus-visible="true"] .rsc-option-content');

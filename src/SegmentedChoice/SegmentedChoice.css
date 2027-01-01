@@ -324,6 +324,12 @@
   overflow: hidden;
 }
 
+/* The focus outline belongs to the content box. Match the full row even
+   when only a sibling has a second line. */
+:where(.rsc-root[data-orientation='horizontal'][data-unstyled='false']) .rsc-option-content {
+  height: 100%;
+}
+
 .rsc-root[data-rsc-option-sizing='equal'] .rsc-option-content {
   width: 100%;
   min-inline-size: 0;

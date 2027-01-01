@@ -27,6 +27,7 @@ The control follows the page’s text direction, respects reduced motion and let
 - Prevent duplicate `onValueChange` calls on a single tap. Cancel a drag if a label or description moves or resizes options. Equivalent renders preserve the gesture.
 - Select the tapped option in a scrolled list, including in vertical and right-to-left layouts. Drag from a wide option to a narrow one at the edge of the group.
 - Keep the default background and both rounded ends in view when the list scrolls.
+- Center single-line labels vertically and draw the focus outline around the full option when a neighboring option has a description.
 - Keep a one-finger drag working in scrollable groups in iPhone Safari, even with slight movement across the control. Leave perpendicular scrolling and pinch zoom to the browser.
 - Keep focus on the selected option after dragging. Show the keyboard outline at the edge of a non-looping group, after options move and when reset leaves focus on another radio.
 - Keep the indicator visible and centered after reordering options or limiting the anchor or indicator size with CSS. Honor CSS minimum sizes even if the configured size is zero.
