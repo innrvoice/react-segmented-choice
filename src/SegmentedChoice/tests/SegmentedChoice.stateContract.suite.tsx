@@ -750,6 +750,7 @@ export function registerSegmentedChoiceStateContractSuite() {
     );
 
     const updatedStyle = getRuntimeStyleElement();
+    expect(updatedStyle).toBe(initialStyle);
     expect(document.head.querySelectorAll('style[data-rsc-runtime="true"]')).toHaveLength(1);
     expect(updatedStyle?.textContent).toContain('#0098eb');
 

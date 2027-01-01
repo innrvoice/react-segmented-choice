@@ -9,6 +9,25 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test('a press keeps a scrolled list in place and selects the visible option', async ({ page }) => {
+  await page.goto(
+    '/iframe.html?id=basics-variants--text-only-horizontal&viewMode=story&args=geometry.optionSize:72'
+  );
+  await page.addStyleTag({ content: '.rsc-list { width: 150px; overflow: auto; }' });
+  const list = page.locator('.rsc-list');
+  const last = page.locator('.rsc-option').last();
+  await expect(last).toHaveCSS('width', '72px');
+  await expect(page.locator('.rsc-indicator')).toHaveCSS('opacity', '1');
+  const offset = await list.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+    return element.scrollLeft;
+  });
+  expect(offset).toBeGreaterThan(0);
+  await last.click();
+  await expect(last.locator('input')).toBeChecked();
+  await expect(list).toHaveJSProperty('scrollLeft', offset);
+});
+
 test('hover preserves the outline of the keyboard-focused option', async ({ page }) => {
   await page.getByRole('radio').first().press('ArrowRight');
   const option = page.locator('.rsc-option[data-focus-visible="true"] .rsc-option-content');
