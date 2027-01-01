@@ -18,7 +18,7 @@ One sentence describing the most important change.
 - Explain who needs to act and how to update their code.
 -->
 
-## 1.1.0 — Unreleased
+## [1.1.0](https://github.com/innrvoice/react-segmented-choice/releases/tag/v1.1.0) — 2027-01-01
 
 The control follows the page’s text direction, respects reduced motion and lets people scroll across a draggable control without changing the selection.
 
