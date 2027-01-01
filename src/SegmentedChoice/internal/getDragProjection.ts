@@ -75,23 +75,16 @@ export function getDragProjection({
     x: orientation === 'horizontal' ? initialPrimaryOffset : initialLayout.x,
     y: orientation === 'vertical' ? initialPrimaryOffset : initialLayout.y,
   } satisfies RelativeBoxLayout;
-  const previewIndexForLayout = resolveCommitIndex(
-    getProjectedCenterCoordinate({
-      layout,
-      listRect,
-      orientation,
-      scrollLeft,
-      scrollTop,
-    }),
-    enabledBounds,
-    {
-      currentIndex,
-      lastDirection,
-    }
-  );
-
-  if (measurePreviewLayout && previewIndexForLayout >= 0) {
-    const previewLayout = measurePreviewLayout(previewIndexForLayout);
+  if (measurePreviewLayout) {
+    // Pick the target before fitting the indicator. A wide starting box cannot
+    // reach a narrow edge option if its own half-width limits the travel.
+    const viewportStart = orientation === 'horizontal' ? listRect.left : listRect.top;
+    const previewIndex = resolveCommitIndex(
+      viewportStart + clamp(projectedCenter, min, end) - start,
+      enabledBounds,
+      { currentIndex, lastDirection }
+    );
+    const previewLayout = previewIndex >= 0 ? measurePreviewLayout(previewIndex) : null;
 
     if (previewLayout) {
       const previewPrimarySize =

@@ -25,7 +25,7 @@ The control follows the page’s text direction, respects reduced motion and let
 - In right-to-left layouts, horizontal arrows follow the options on screen. `Home` and `End` keep array order. The control follows changes to an ancestor’s direction class or `dir`, including text changes under `dir="auto"`.
 - Keep the selection and submitted value in sync even when a parent stops reset propagation. An uncontrolled choice accepts a new selection immediately after reset. Respect cancelled resets and disabled fieldsets.
 - Prevent duplicate `onValueChange` calls on a single tap. Cancel a drag if a label or description moves or resizes options. Equivalent renders preserve the gesture.
-- Select the tapped option in a scrolled list, including in vertical and right-to-left layouts.
+- Select the tapped option in a scrolled list, including in vertical and right-to-left layouts. Drag from a wide option to a narrow one at the edge of the group.
 - Keep focus on the selected option after dragging. Show the keyboard outline at the edge of a non-looping group, after options move and when reset leaves focus on another radio.
 - Keep the indicator visible and centered after reordering options or limiting the anchor or indicator size with CSS. Honor CSS minimum sizes even if the configured size is zero.
 - Improve description contrast and selection visibility in forced colors. Honor `prefers-reduced-motion` and keep `instant` resizing immediate during drag.

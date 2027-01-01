@@ -276,6 +276,71 @@ function setupDrag() {
 }
 
 describe('SegmentedChoice pointer commits', () => {
+  it.each([
+    ['horizontal', 'ltr', 0],
+    ['horizontal', 'rtl', 0],
+    ['horizontal', 'ltr', 80],
+    ['horizontal', 'rtl', -80],
+    ['vertical', 'ltr', 80],
+  ] as const)(
+    'drags between wide and narrow targets in %s %s at scroll %i',
+    (orientation, dir, scroll) => {
+      const change = vi.fn();
+      const options = [
+        ...(scroll ? [{ value: 'on', label: 'On' }] : []),
+        { value: 'auto', label: 'Auto (recommended)' },
+        { value: 'off', label: 'Off' },
+      ];
+      const { container } = render(
+        <form dir={dir}>
+          <SegmentedChoice
+            ariaLabel="Mode"
+            name="period"
+            optionSizing="content"
+            defaultValue="auto"
+            options={options}
+            orientation={orientation}
+            onValueChange={change}
+          />
+        </form>
+      );
+      const form = container.querySelector('form')!;
+      const list = form.querySelector('.rsc-list')!;
+      const vertical = orientation === 'vertical';
+      const axis = (offset: number) => (dir === 'rtl' ? 210 - offset : offset);
+      const box = (start: number, size: number) =>
+        vertical
+          ? { left: 0, top: start, width: 40, height: size }
+          : { left: Math.min(axis(start), axis(start + size)), top: 0, width: size, height: 40 };
+      setElementRect(list, box(0, 210));
+      if (vertical) list.scrollTop = scroll;
+      else list.scrollLeft = scroll;
+      if (scroll) setElementRect(getRadio('On').closest('label')!, box(-80, 80));
+      const wide = getRadio('Auto (recommended)').closest('label')!;
+      const narrow = getRadio('Off').closest('label')!;
+      setElementRect(wide, box(0, 165));
+      setElementRect(narrow, box(165, 45));
+      const point = (center: number) => ({
+        button: 0,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: vertical ? 20 : axis(center),
+        clientY: vertical ? center : 20,
+      });
+      for (const [from, to, start, end, value] of [
+        [wide, narrow, 82.5, 187.5, 'off'],
+        [narrow, wide, 187.5, 82.5, 'auto'],
+      ] as const) {
+        fireEvent.pointerDown(from, point(start));
+        fireEvent.pointerMove(list, point(end));
+        expect(to.dataset.previewed).toBe('true');
+        fireEvent.pointerUp(list, point(end));
+        expectSelection(form, value);
+      }
+      expect(change.mock.calls).toEqual([['off'], ['auto']]);
+    }
+  );
+
   it.each(['ArrowLeft', 'ArrowUp'])('reveals keyboard focus at a non-looping edge on %s', key => {
     const onChange = vi.fn();
     render(

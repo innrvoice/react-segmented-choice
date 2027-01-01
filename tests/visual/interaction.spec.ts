@@ -95,6 +95,52 @@ for (const { size, offset } of [
   });
 }
 
+for (const dir of ['ltr', 'rtl']) {
+  test(`a scrolled ${dir} drag reaches the narrow edge option and returns`, async ({ page }) => {
+    const root = page.getByRole('radiogroup');
+    await root.evaluate((el, dir) => el.setAttribute('dir', dir), dir);
+    await setStoryArgs(page, {
+      optionSizing: 'content',
+      options: [
+        { value: 'list', label: 'Another mode' },
+        { value: 'board', label: 'Auto (recommended)' },
+        { value: 'timeline', label: 'Off' },
+      ],
+    });
+    await expect(root).toHaveAttribute('data-rsc-option-sizing', 'content');
+    const wide = root.locator('label').nth(1);
+    const short = root.locator('label').last();
+    await expect(short).toHaveText('Off');
+    // Keep both targets visible with one additional option scrolled out of view.
+    const width = await wide.evaluate(
+      el =>
+        el.parentElement!.getBoundingClientRect().width -
+        el.previousElementSibling!.getBoundingClientRect().width
+    );
+    await page.addStyleTag({ content: `.rsc-list { width: ${width}px; overflow: auto; }` });
+    const list = root.locator('.rsc-list');
+    const scroll = await list.evaluate(
+      (el, sign) => {
+        el.scrollLeft = sign * el.scrollWidth;
+        return el.scrollLeft;
+      },
+      dir === 'rtl' ? -1 : 1
+    );
+    expect(Math.abs(scroll)).toBeGreaterThan(0);
+    for (const [source, target] of [
+      [wide, short],
+      [short, wide],
+    ]) {
+      await source.hover();
+      await page.mouse.down();
+      await target.hover();
+      await expect(target).toHaveAttribute('data-previewed', 'true');
+      await page.mouse.up();
+      await expect(target.locator('input')).toBeChecked();
+    }
+  });
+}
+
 test('visual feedback on press and preview preserves selection gestures', async ({ page }) => {
   await page.addStyleTag({
     content: `
