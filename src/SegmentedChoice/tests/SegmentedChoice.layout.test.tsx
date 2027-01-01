@@ -37,6 +37,7 @@ describe('SegmentedChoice layout changes', () => {
     const text = host.querySelector('span')!.firstChild!;
     const firstDirection = renderHook(() => useListDirection(first, true));
     const secondDirection = renderHook(() => useListDirection(second, true));
+    const matches = vi.spyOn(host, 'matches');
     const readStyle = vi.spyOn(window, 'getComputedStyle');
     const changeText = (value: string) =>
       act(async () => {
@@ -44,6 +45,7 @@ describe('SegmentedChoice layout changes', () => {
       });
 
     await changeText('English again');
+    expect(matches).toHaveBeenCalledTimes(1);
     expect(readStyle).not.toHaveBeenCalled();
     await changeText('שלום');
     expect(firstDirection.result.current).toBe(true);
@@ -52,7 +54,7 @@ describe('SegmentedChoice layout changes', () => {
     await changeText('English');
     expect(secondDirection.result.current).toBe(false);
     secondDirection.unmount();
-    const matches = vi.spyOn(host, 'matches');
+    matches.mockClear();
     await changeText('שלום');
     expect(matches).not.toHaveBeenCalled();
   });
