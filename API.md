@@ -75,6 +75,8 @@ Field details:
 
 Resetting a form restores an uncontrolled choice to its default. A controlled choice follows the parent value, including after `form.reset()`. Set the state in `onReset` if the form should return to a specific value. Cancelling reset with `preventDefault()` preserves an uncontrolled choice. Reset itself does not call `onValueChange`.
 
+If you call `form.reset()` and then activate a radio in the same task, the later selection wins. Choosing the restored default leaves the value unchanged. Selecting a different value calls `onValueChange` once, even if that value was selected before the reset.
+
 ```tsx
 const [period, setPeriod] = useState('week');
 
@@ -101,7 +103,11 @@ const [period, setPeriod] = useState('week');
 
 The group inherits the HTML direction of its container. For right-to-left interfaces, set `dir="rtl"` on an ancestor and keep the options in logical order. Left advances and Right goes back in RTL. In LTR, Right advances and Left goes back. Down always advances, Up goes back. Home and End select the first and last enabled options in array order. All four arrow keys respect `loop`.
 
+Changing an ancestor's `dir` or switching a CSS class that sets `direction` updates the arrow keys, track and indicator. With `dir="auto"`, the control also follows changes in the direction established by the container's text. When the surrounding language is known, set an explicit direction.
+
 Drag along the control to preview a choice and release to commit. A horizontal control allows vertical page scrolling and a vertical control allows horizontal scrolling. Pinch zoom remains available. A disabled `fieldset` prevents changes to its disabled radio inputs.
+
+Each deliberate tap commits at most once, even when a controlled parent updates later. Releasing over a label after a cancelled drag does not activate it. If the focused option stays in the group while other options are removed, its keyboard outline follows its stable `value`.
 
 ### Layout
 
@@ -296,6 +302,8 @@ Axis precedence:
 - height resolution: `indicator.height ?? indicator.size`
 
 Explicit indicator sizing is useful when the indicator should be a fixed handle instead of matching selected option content. The measured dimensions are applied through internal runtime layout variables.
+
+When you set `indicator.size`, `indicator.width` or `indicator.height`, centering accounts for the rendered border box. For example, an overlay with `indicator.size: 48` and CSS `max-width: 32px` stays centered on its option at the constrained width.
 
 ### `indicator.transition`
 

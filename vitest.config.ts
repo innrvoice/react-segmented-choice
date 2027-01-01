@@ -6,6 +6,8 @@ import { defineConfig, defineProject } from 'vitest/config';
 
 const dirname = import.meta.dirname;
 const storybookUrl = process.env.SB_URL || 'http://localhost:6006';
+// Use the modern transform in tests without changing the library's UMD dependencies.
+const testOxc = { jsx: { runtime: 'automatic' } } as const;
 
 export default defineConfig({
   root: dirname,
@@ -28,6 +30,7 @@ export default defineConfig({
     },
     projects: [
       defineProject({
+        oxc: testOxc,
         test: {
           exclude: ['tests/visual/**'],
           include: ['src/**/*.test.{ts,tsx}'],
@@ -39,6 +42,9 @@ export default defineConfig({
       }),
       {
         extends: true,
+        oxc: testOxc,
+        // Prebundle before the first story to avoid a mid-test Vite reload.
+        optimizeDeps: { include: ['react/jsx-dev-runtime'] },
         plugins: [
           storybookTest({
             configDir: path.join(dirname, '.storybook'),

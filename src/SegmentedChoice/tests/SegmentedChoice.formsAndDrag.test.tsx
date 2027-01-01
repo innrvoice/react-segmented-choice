@@ -76,7 +76,68 @@ describe('SegmentedChoice form reset', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves a new selection made immediately after a form reset', async () => {
+  it.each([
+    ['Day', 'day', ['day']],
+    ['Month', 'month', ['month']],
+    ['Week', 'week', []],
+  ] as const)('commits %s immediately after a native reset', async (label, value, changes) => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <form>
+        <SegmentedChoice
+          ariaLabel="Range"
+          name="period"
+          options={baseOptions}
+          defaultValue="week"
+          onValueChange={onChange}
+        />
+      </form>
+    );
+    const form = container.querySelector('form')!;
+    fireEvent.click(getRadio('Month'));
+    onChange.mockClear();
+    form.reset();
+    fireEvent.click(getRadio(label));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expectSelection(form, value);
+    expect(onChange.mock.calls.flat()).toEqual(changes);
+  });
+
+  it('keeps the reset value through a parent render before the next activation', async () => {
+    const onChange = vi.fn();
+    function Form() {
+      const [count, setCount] = React.useState(0);
+      return (
+        <form onReset={() => setCount(n => n + 1)}>
+          <output>{count}</output>
+          <SegmentedChoice
+            ariaLabel="Range"
+            name="period"
+            options={baseOptions}
+            defaultValue="week"
+            onValueChange={onChange}
+          />
+        </form>
+      );
+    }
+
+    const { container } = render(<Form />);
+    const form = container.querySelector('form')!;
+    fireEvent.click(getRadio('Month'));
+    onChange.mockClear();
+    act(() => form.reset());
+    expectSelection(form, 'week');
+    fireEvent.click(getRadio('Month'));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expectSelection(form, 'month');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('month');
+  });
+
+  it('preserves the keyboard focus ring when form.reset does not move focus', async () => {
     const { container } = render(
       <form>
         <SegmentedChoice
@@ -88,13 +149,16 @@ describe('SegmentedChoice form reset', () => {
       </form>
     );
     const form = container.querySelector('form')!;
-    fireEvent.click(getRadio('Month'));
-    form.reset();
-    fireEvent.click(getRadio('Day'));
+    fireEvent.keyDown(getRadio('Week'), { key: 'ArrowRight' });
+    const month = getRadio('Month');
+    expect(document.activeElement).toBe(month);
     await act(async () => {
+      form.reset();
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expectSelection(form, 'day');
+    expectSelection(form, 'week');
+    expect(document.activeElement).toBe(month);
+    expect(month.closest('[data-focus-visible="true"]')).not.toBeNull();
   });
 
   it('uses the current options and default after the parent handles a reset', async () => {
@@ -267,5 +331,104 @@ describe('SegmentedChoice pointer commits', () => {
     expect(drag.root.querySelector('[data-previewed="true"]')).toBeNull();
     drag.end();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores the native label click after a cancelled touch but accepts the next tap', () => {
+    const onChange = vi.fn();
+    const choice = (optionSize: number) => (
+      <form>
+        <SegmentedChoice
+          ariaLabel="Range"
+          name="period"
+          options={baseOptions}
+          geometry={{ optionSize }}
+          onValueChange={onChange}
+        />
+      </form>
+    );
+    const { container, rerender } = render(choice(64));
+    const form = container.querySelector('form')!;
+    const { root } = setupDrag();
+    const list = root.querySelector('.rsc-list')!;
+    const label = getRadio('Week').closest('label')!;
+    const touch = { button: 0, pointerId: 2, pointerType: 'touch', clientX: 130, clientY: 20 };
+    fireEvent.pointerDown(label, touch);
+    fireEvent.pointerMove(list, { ...touch, clientX: 135 });
+    expect(root.dataset.dragging).toBe('true');
+    rerender(choice(72));
+    expect(root.dataset.dragging).toBe('false');
+    fireEvent.pointerUp(list, { ...touch, clientX: 135 });
+    // Chromium can still dispatch this click even when the list captured pointerup.
+    fireEvent(
+      label,
+      new PointerEvent('click', { ...touch, bubbles: true, cancelable: true, detail: 1 })
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    expectSelection(form, 'day');
+
+    fireEvent.pointerDown(label, touch);
+    fireEvent.pointerUp(list, touch);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('week');
+    expectSelection(form, 'week');
+  });
+
+  it.each([true, false])(
+    'reports one controlled change per tap before a parent update (draggable=%s)',
+    draggable => {
+      const onChange = vi.fn();
+      render(
+        <SegmentedChoice
+          ariaLabel="Range"
+          options={baseOptions}
+          value="day"
+          draggable={draggable}
+          onValueChange={onChange}
+        />
+      );
+      setupDrag();
+      const label = getRadio('Week').closest('label')!;
+      const touch = { button: 0, pointerId: 0, pointerType: 'touch', clientX: 130, clientY: 20 };
+      fireEvent.pointerDown(label, touch);
+      fireEvent.pointerUp(label, touch);
+      // WebKit reports a compatibility mouse click with a different pointer ID.
+      fireEvent(
+        label,
+        new PointerEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          detail: 1,
+          pointerId: 1,
+          pointerType: 'mouse',
+        })
+      );
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('week');
+      expect((getRadio('Day') as HTMLInputElement).checked).toBe(true);
+    }
+  );
+
+  it('accepts keyboard and new native clicks when a drag produced no click', () => {
+    const onChange = vi.fn();
+    const choice = (draggable: boolean) => (
+      <SegmentedChoice
+        ariaLabel="Range"
+        options={baseOptions}
+        draggable={draggable}
+        onValueChange={onChange}
+      />
+    );
+    const { rerender } = render(choice(true));
+    const drag = setupDrag();
+    drag.start();
+    drag.move();
+    rerender(choice(false));
+    drag.end();
+    fireEvent.click(getRadio('Week').closest('label')!, { detail: 0 });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('week');
+
+    const month = getRadio('Month').closest('label')!;
+    fireEvent.pointerDown(month, { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(month, { pointerId: 1, button: 0 });
+    fireEvent.click(month, { detail: 1 });
+    expect(onChange).toHaveBeenNthCalledWith(2, 'month');
   });
 });

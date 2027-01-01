@@ -22,6 +22,33 @@ function measure(container: HTMLElement, centers: number[], width = 48, height =
 }
 
 describe('SegmentedChoice layout changes', () => {
+  it('keeps the keyboard outline on the same radio when its index changes', () => {
+    const props = { ariaLabel: 'Range', defaultValue: 'week' } as const;
+    const { container, rerender } = render(<SegmentedChoice {...props} options={baseOptions} />);
+    const week = getRadio('Week');
+    fireEvent.keyDown(window, { key: 'Tab' });
+    act(() => week.focus());
+
+    rerender(<SegmentedChoice {...props} options={baseOptions.slice(1)} />);
+    expect(document.activeElement).toBe(week);
+    expect(container.querySelector('[data-focus-visible="true"] input')).toBe(week);
+
+    act(() => week.blur());
+    rerender(<SegmentedChoice {...props} options={baseOptions} />);
+    expect(container.querySelector('[data-focus-visible="true"]')).toBeNull();
+  });
+
+  it('does not restore a stale keyboard outline after removing a focused option', () => {
+    const props = { ariaLabel: 'Range', defaultValue: 'day' } as const;
+    const { container, rerender } = render(<SegmentedChoice {...props} options={baseOptions} />);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    act(() => getRadio('Week').focus());
+    rerender(<SegmentedChoice {...props} options={[baseOptions[0], baseOptions[2]]} />);
+    expect(container.querySelector('[data-focus-visible="true"]')).toBeNull();
+    rerender(<SegmentedChoice {...props} options={baseOptions} />);
+    expect(container.querySelector('[data-focus-visible="true"]')).toBeNull();
+  });
+
   it.each([
     { mode: 'overlay', indicator: { style: 'ring', borderWidth: 2 }, width: 36, height: 28 },
     { mode: 'underlay', indicator: { inset: 2 }, width: 28, height: 20 },

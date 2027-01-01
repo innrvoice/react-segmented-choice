@@ -10,6 +10,13 @@ import {
 import type { SegmentedChoiceOption, SegmentedChoiceValue } from '../SegmentedChoice.types';
 import { useInputModality } from './useInputModality';
 
+function hasCompletedReset(pending: Set<Event> | null) {
+  return (
+    pending !== null &&
+    Array.from(pending).some(event => event.eventPhase === Event.NONE && !event.defaultPrevented)
+  );
+}
+
 export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
   commitValue,
   committedIndex,
@@ -21,7 +28,7 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
   resetValue,
   rtl,
 }: {
-  commitValue: (value: T) => void;
+  commitValue: (value: T, afterReset?: boolean) => void;
   committedIndex: number;
   isControlled: boolean;
   loop: boolean;
@@ -34,7 +41,7 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const resetValueRef = useRef(resetValue);
-  const commitVersionRef = useRef(0);
+  const pendingResets = useRef<Set<Event> | null>(null);
   const {
     keyboardModalityRef,
     markKeyboardInteraction,
@@ -43,6 +50,17 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
   } = useInputModality();
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [focusVisibleIndex, setFocusVisibleIndex] = useState<number | null>(null);
+
+  // Rows are keyed by value. Removing a sibling can move the focused radio to
+  // another index without firing focus or blur on the retained DOM node.
+  useLayoutEffect(() => {
+    if (focusVisibleIndex === null || inputRefs.current[focusVisibleIndex]?.matches(':focus')) {
+      return;
+    }
+    const active = inputRefs.current.findIndex(input => input?.matches(':focus'));
+    setFocusVisibleIndex(active < 0 ? null : active);
+    setFocusedIndex(active < 0 ? null : active);
+  }, [focusVisibleIndex, options]);
 
   // :disabled also covers an inherited fieldset lock and its first-legend exception.
   const isInputDisabled = useCallback((index: number) => {
@@ -56,13 +74,14 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
         return;
       }
 
-      commitVersionRef.current += 1;
+      const afterReset = hasCompletedReset(pendingResets.current);
+      pendingResets.current = null;
       setFocusedIndex(index);
       if (focus) {
         setFocusVisibleIndex(index);
       }
 
-      commitValue(nextValue);
+      commitValue(nextValue, afterReset);
 
       if (focus) {
         inputRefs.current[index]?.focus();
@@ -138,15 +157,27 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
   const createInputKeyDownHandler = useCallback(
     (index: number) => (event: React.KeyboardEvent<HTMLInputElement>) => {
       markKeyboardInteraction();
+      // A horizontal key can arrive before the direction observer has rendered.
+      const list =
+        event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+          ? optionRefs.current[index]?.parentElement
+          : null;
+      const rightToLeft = list ? getComputedStyle(list).direction === 'rtl' : rtl;
       let nextIndex = -1;
 
       if (event.key === 'Home') {
         nextIndex = getFirstEnabledIndex(options);
       } else if (event.key === 'End') {
         nextIndex = getLastEnabledIndex(options);
-      } else if (event.key === 'ArrowDown' || event.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
+      } else if (
+        event.key === 'ArrowDown' ||
+        event.key === (rightToLeft ? 'ArrowLeft' : 'ArrowRight')
+      ) {
         nextIndex = getNextEnabledIndex({ options, startIndex: index, loop });
-      } else if (event.key === 'ArrowUp' || event.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
+      } else if (
+        event.key === 'ArrowUp' ||
+        event.key === (rightToLeft ? 'ArrowRight' : 'ArrowLeft')
+      ) {
         nextIndex = getPreviousEnabledIndex({ options, startIndex: index, loop });
       } else {
         return;
@@ -158,7 +189,7 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
         commitIndex(nextIndex, { focus: true });
       }
     },
-    [commitIndex, loop, markKeyboardInteraction, options, rtl]
+    [commitIndex, loop, markKeyboardInteraction, optionRefs, options, rtl]
   );
 
   useLayoutEffect(() => {
@@ -175,6 +206,15 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
     });
   }, [committedIndex, isControlled, options, resetTarget, resetValue]);
 
+  // A parent render between native reset and the timer writes the old checked
+  // prop back, even when none of our props changed. Reconcile before paint.
+  useLayoutEffect(() => {
+    if (hasCompletedReset(pendingResets.current)) {
+      pendingResets.current = null;
+      resetValue();
+    }
+  });
+
   useEffect(() => {
     if (isControlled) {
       return;
@@ -187,22 +227,33 @@ export function useSegmentedChoiceInteractions<T extends SegmentedChoiceValue>({
 
     const handleReset = (event: Event) => {
       // A trusted reset can run microtasks before ancestor listeners cancel it.
-      const version = commitVersionRef.current;
+      pendingResets.current ??= new Set();
+      pendingResets.current.add(event);
       window.setTimeout(() => {
-        if (event.defaultPrevented || version !== commitVersionRef.current || !rootRef.current) {
+        if (!pendingResets.current?.delete(event) || event.defaultPrevented || !rootRef.current) {
           return;
         }
         resetValueRef.current();
-        setFocusedIndex(null);
-        setFocusVisibleIndex(null);
       }, 0);
     };
 
+    // Re-selecting the previous radio immediately after reset can skip React's
+    // onChange because its last tracked value is still checked. The native
+    // input event follows the click and is only needed if no commit ran.
+    const handleInput = (event: Event) => {
+      if (!pendingResets.current?.size) return;
+      const index = inputRefs.current.findIndex(input => input === event.target);
+      if (inputRefs.current[index]?.checked) commitIndex(index);
+    };
+
+    const root = rootRef.current;
     form.addEventListener('reset', handleReset);
+    root?.addEventListener('input', handleInput);
     return () => {
       form.removeEventListener('reset', handleReset);
+      root?.removeEventListener('input', handleInput);
     };
-  }, [isControlled, options]);
+  }, [commitIndex, isControlled, options]);
 
   return {
     commitIndex,

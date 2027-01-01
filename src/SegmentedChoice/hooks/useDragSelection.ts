@@ -15,6 +15,31 @@ import { measureIndicatorLayout } from './useIndicatorLayout';
 
 const DRAG_RELEASED_DURATION_MS = 320;
 
+function preventNativeLabelActivation(list: HTMLDivElement) {
+  // The drag handler owns this press, even if the drag is later cancelled.
+  // WebKit can report a tap's click as a mouse event with a different pointer
+  // ID, so scope it to the press and leave keyboard clicks (detail 0) alone.
+  const clear = () => {
+    list.removeEventListener('click', handleClick, true);
+    list.removeEventListener('pointercancel', clear, true);
+    list.removeEventListener('pointerdown', clear, true);
+  };
+  const handleClick = (event: MouseEvent) => {
+    if (event.detail === 0) {
+      return;
+    }
+
+    clear();
+    if ((event.target as Element | null)?.closest('.rsc-option')) {
+      event.preventDefault();
+    }
+  };
+
+  list.addEventListener('click', handleClick, true);
+  list.addEventListener('pointercancel', clear, true);
+  list.addEventListener('pointerdown', clear, true);
+}
+
 function getLayoutCenterCoordinate({
   layout,
   listElement,
@@ -299,6 +324,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       clearDragReleasedTimeout();
       setDragReleased(false);
       event.preventDefault();
+      preventNativeLabelActivation(event.currentTarget);
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
       } catch {

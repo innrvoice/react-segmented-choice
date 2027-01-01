@@ -48,6 +48,32 @@ test('forced colors distinguish selection from keyboard focus', async ({ page, b
   );
 });
 
+test('releasing a cancelled drag over its original label does not select it', async ({ page }) => {
+  const root = page.getByRole('radiogroup');
+  const radios = page.getByRole('radio');
+  const middle = page.locator('.rsc-option').nth(1);
+  const { x, y } = await middle.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 5, y);
+  await expect(root).toHaveAttribute('data-dragging', 'true');
+
+  // Reversing the layout cancels the drag but leaves the middle label under the pointer.
+  await root.evaluate(element => {
+    element.setAttribute('dir', 'rtl');
+  });
+  await expect(root).toHaveAttribute('data-dragging', 'false');
+  await page.mouse.up();
+  await expect(radios.first()).toBeChecked();
+
+  await middle.click();
+  await expect(radios.nth(1)).toBeChecked();
+});
+
 test('an inherited RTL switch keeps the indicator, arrow keys and drag aligned', async ({
   page,
 }) => {
