@@ -48,7 +48,7 @@ export default defineConfig({
         plugins: [
           storybookTest({
             configDir: path.join(dirname, '.storybook'),
-            storybookScript: 'pnpm storybook --ci --no-open -p 6006',
+            storybookScript: 'pnpm storybook --ci -p 6006',
             storybookUrl,
             tags: {
               include: [],
