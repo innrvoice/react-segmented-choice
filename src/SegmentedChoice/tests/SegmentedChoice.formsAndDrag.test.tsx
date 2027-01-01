@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { getDragProjection } from '../internal/getDragProjection';
 import { SegmentedChoice } from '../SegmentedChoice';
 import { baseOptions, getRadio } from './SegmentedChoice.test.shared';
 import {
@@ -276,6 +277,72 @@ function setupDrag() {
 }
 
 describe('SegmentedChoice pointer commits', () => {
+  it('keeps the indicator in bounds when no preview target is available', () => {
+    const measurePreviewLayout = vi.fn(() => null);
+    const result = getDragProjection({
+      coordinate: 300,
+      currentIndex: 0,
+      enabledBounds: [],
+      initialCoordinate: 40,
+      initialLayout: { x: 0, y: 0, width: 80, height: 36 },
+      startsFromListSurface: false,
+      lastDirection: 1,
+      listRect: new DOMRect(0, 0, 150, 36),
+      measurePreviewLayout,
+      orientation: 'horizontal',
+      scrollLeft: 0,
+      scrollTop: 0,
+    });
+    expect(measurePreviewLayout).not.toHaveBeenCalled();
+    expect(result.resolvedIndex).toBe(-1);
+    expect(result.layout.x).toBe(70);
+  });
+
+  it.each(['vertical', 'horizontal'] as const)(
+    'reserves only a single-finger drag along a scrollable %s group',
+    orientation => {
+      render(<SegmentedChoice ariaLabel="Range" options={baseOptions} orientation={orientation} />);
+      const list = screen.getByRole('radiogroup').querySelector<HTMLElement>('.rsc-list')!;
+      const label = getRadio('Day').closest('label')!;
+      const horizontal = orientation === 'horizontal';
+      Object.defineProperties(list, {
+        [horizontal ? 'clientWidth' : 'clientHeight']: { value: 150 },
+        [horizontal ? 'scrollWidth' : 'scrollHeight']: { value: 224 },
+      });
+      list.style[horizontal ? 'overflowX' : 'overflowY'] = 'auto';
+      const point = (main: number, cross: number) => ({
+        clientX: horizontal ? main : cross,
+        clientY: horizontal ? cross : main,
+      });
+      const start = () =>
+        fireEvent.pointerDown(label, {
+          ...point(20, 20),
+          pointerId: 1,
+          pointerType: 'touch',
+          button: 0,
+        });
+      const move = (...touches: ReturnType<typeof point>[]) =>
+        fireEvent.touchMove(list, { touches, cancelable: true });
+      start();
+      expect(move(point(21, 20))).toBe(true);
+      expect(move(point(40, 22))).toBe(false);
+      expect(move(point(50, 24), point(15, 12))).toBe(true);
+      fireEvent.pointerCancel(list, { pointerId: 1 });
+      expect(move(point(52, 25))).toBe(true);
+      start();
+      expect(move(point(22, 40))).toBe(true);
+      expect(move(point(80, 45))).toBe(true);
+      fireEvent.pointerCancel(list, { pointerId: 1 });
+
+      start();
+      fireEvent.pointerDown(label, { pointerId: 2, pointerType: 'mouse', button: 0 });
+      expect(move(point(45, 22))).toBe(false);
+      fireEvent.pointerDown(label, { pointerId: 3, pointerType: 'touch', button: 0 });
+      expect(move(point(70, 22))).toBe(true);
+      expect(screen.getByRole('radiogroup').dataset.dragging).toBe('false');
+    }
+  );
+
   it.each([
     ['horizontal', 'ltr', 0],
     ['horizontal', 'rtl', 0],

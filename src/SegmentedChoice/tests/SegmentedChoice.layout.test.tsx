@@ -23,25 +23,33 @@ function measure(container: HTMLElement, centers: number[], width = 48, height =
 }
 
 describe('SegmentedChoice layout changes', () => {
-  it('keeps a center-span rail separate from a scrollable container surface', async () => {
-    const props = { ariaLabel: 'Range', options: baseOptions };
-    const { container, rerender } = render(<SegmentedChoice {...props} />);
-    const list = container.querySelector<HTMLElement>('.rsc-list')!;
-    const root = container.querySelector<HTMLElement>('.rsc-root')!;
-    Object.defineProperties(list, { clientWidth: { value: 150 }, scrollWidth: { value: 224 } });
-    list.style.overflowX = 'auto';
-    triggerResizeObservers();
-    await waitFor(() => expect(root.dataset.rscScrollableTrack).toBe('true'));
+  it.each(['vertical', 'horizontal'] as const)(
+    'keeps a center-span rail separate from a scrollable %s surface',
+    async orientation => {
+      const props = { ariaLabel: 'Range', options: baseOptions, orientation };
+      const { container, rerender } = render(<SegmentedChoice {...props} />);
+      const list = container.querySelector<HTMLElement>('.rsc-list')!;
+      const root = container.querySelector<HTMLElement>('.rsc-root')!;
+      const horizontal = orientation === 'horizontal';
+      const overflow = horizontal ? 'overflowX' : 'overflowY';
+      Object.defineProperties(list, {
+        [horizontal ? 'clientWidth' : 'clientHeight']: { value: 150 },
+        [horizontal ? 'scrollWidth' : 'scrollHeight']: { value: 224 },
+      });
+      list.style[overflow] = 'auto';
+      triggerResizeObservers();
+      await waitFor(() => expect(root.dataset.rscScrollableTrack).toBe('true'));
 
-    rerender(<SegmentedChoice {...props} geometry={{ track }} />);
-    expect(root.dataset.rscScrollableTrack).toBeUndefined();
-    rerender(<SegmentedChoice {...props} />);
-    await waitFor(() => expect(root.dataset.rscScrollableTrack).toBe('true'));
+      rerender(<SegmentedChoice {...props} geometry={{ track }} />);
+      expect(root.dataset.rscScrollableTrack).toBeUndefined();
+      rerender(<SegmentedChoice {...props} />);
+      await waitFor(() => expect(root.dataset.rscScrollableTrack).toBe('true'));
 
-    list.style.overflowX = 'visible';
-    triggerResizeObservers();
-    await waitFor(() => expect(root.dataset.rscScrollableTrack).toBeUndefined());
-  });
+      list.style[overflow] = 'visible';
+      triggerResizeObservers();
+      await waitFor(() => expect(root.dataset.rscScrollableTrack).toBeUndefined());
+    }
+  );
 
   it('shares an auto-direction ancestor until the last list unmounts', async () => {
     const first = React.createRef<HTMLDivElement>();

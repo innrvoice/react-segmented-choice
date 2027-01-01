@@ -107,7 +107,7 @@ The group inherits the HTML direction of its container. For right-to-left interf
 
 Changing an ancestor's `dir` or switching a CSS class that sets `direction` updates the arrow keys, track and indicator. With `dir="auto"`, the control also follows changes in the direction established by the container's text. When the surrounding language is known, set an explicit direction.
 
-Drag along the control to preview a choice and release to commit. A horizontal control allows vertical page scrolling and a vertical control allows horizontal scrolling. Pinch zoom remains available. A disabled `fieldset` prevents changes to its disabled radio inputs.
+Drag along the control to preview a choice and release to commit. In a scrollable group, a single-finger drag along the control selects an option even if the finger drifts slightly. A horizontal control allows vertical page scrolling and a vertical control allows horizontal scrolling. Pinch zoom remains available. A disabled `fieldset` prevents changes to its disabled radio inputs.
 
 Each deliberate tap commits at most once, even when a controlled parent updates later. Releasing over a label after a cancelled drag does not activate it. If the focused option stays in the group while other options are removed, its keyboard outline follows its stable `value`.
 

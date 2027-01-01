@@ -1,5 +1,18 @@
 export type AxisOrientation = 'horizontal' | 'vertical';
 
+export function isListScrollable(list: HTMLElement, orientation: AxisOrientation) {
+  const horizontal = orientation === 'horizontal';
+  const overflow = horizontal
+    ? list.scrollWidth > list.clientWidth
+    : list.scrollHeight > list.clientHeight;
+  return (
+    overflow &&
+    ['auto', 'scroll', 'hidden'].includes(
+      getComputedStyle(list)[horizontal ? 'overflowX' : 'overflowY']
+    )
+  );
+}
+
 export type IndexedAxisBounds = {
   index: number;
   start: number;

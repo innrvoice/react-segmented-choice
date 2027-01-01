@@ -46,7 +46,7 @@ for (const mode of ['ltr', 'rtl', 'vertical'] as const) {
     const surface = 'rgb(12, 87, 91)';
     const axis = vertical ? 'height' : 'width';
     await page.addStyleTag({
-      content: `.rsc-root { --rsc-surface: ${surface}; }
+      content: `.rsc-root[data-size] { --rsc-surface: ${surface}; --rsc-border-radius: 14px; }
       .rsc-list { ${axis}: 150px; overflow: auto; }`,
     });
     const offset = await list.evaluate((el, mode) => {
@@ -56,6 +56,8 @@ for (const mode of ['ltr', 'rtl', 'vertical'] as const) {
     }, mode);
     expect(Math.abs(offset)).toBeGreaterThan(0);
     await expect(list).toHaveCSS('background-color', surface);
+    await expect(list).toHaveCSS('border-radius', '14px');
+    await expect(list).toHaveCSS('box-shadow', /inset/);
     await expect(track).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(track).toHaveCSS('box-shadow', 'none');
     await page.addStyleTag({ content: `.rsc-list { ${axis}: 400px; }` });

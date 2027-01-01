@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import { isListScrollable } from '../internal/geometry';
 import { measureOptionRect } from '../internal/measureOptionRect';
 import type { SegmentedChoiceOption, SegmentedChoiceValue } from '../SegmentedChoice.types';
 import { useObservedMeasurement } from './useObservedMeasurement';
@@ -114,15 +115,7 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
   const measure = useCallback(() => {
     if (trackLayout !== 'center-span') {
       const list = listRef.current;
-      const horizontal = orientation === 'horizontal';
-      const overflow =
-        list &&
-        (horizontal ? list.scrollWidth > list.clientWidth : list.scrollHeight > list.clientHeight);
-      const scrollable =
-        !!overflow &&
-        ['auto', 'scroll', 'hidden'].includes(
-          getComputedStyle(list)[horizontal ? 'overflowX' : 'overflowY']
-        );
+      const scrollable = !!list && isListScrollable(list, orientation);
       setLayout(current =>
         !current.visible && !!current.scrollable === scrollable
           ? current

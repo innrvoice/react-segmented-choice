@@ -5,6 +5,8 @@ import {
   findNearestEnabledIndex,
   getAxisBounds,
   getAxisCoordinate,
+  isListScrollable,
+  type AxisOrientation,
   type IndexedAxisBounds,
   type RelativeBoxLayout,
 } from '../internal/geometry';
@@ -14,6 +16,28 @@ import type { SegmentedChoiceOption, SegmentedChoiceValue } from '../SegmentedCh
 import { measureIndicatorLayout } from './useIndicatorLayout';
 
 const DRAG_RELEASED_DURATION_MS = 320;
+
+// In a nested scroller Safari can cancel a mostly horizontal drag after a
+// small vertical drift (and vice versa). Decide the axis once, before native
+// panning takes over. Keep the non-passive listener local to this touch.
+function guardTouchDrag(
+  { currentTarget: list, clientX, clientY }: React.PointerEvent<HTMLDivElement>,
+  orientation: AxisOrientation
+) {
+  let alongAxis: boolean | undefined;
+  const move = (event: TouchEvent) => {
+    if (event.touches.length !== 1 || !event.cancelable) return;
+    if (alongAxis === undefined) {
+      const dx = Math.abs(event.touches[0].clientX - clientX);
+      const dy = Math.abs(event.touches[0].clientY - clientY);
+      if (Math.max(dx, dy) < 4) return;
+      alongAxis = orientation === 'horizontal' ? dx > dy : dy > dx;
+    }
+    if (alongAxis) event.preventDefault();
+  };
+  list.addEventListener('touchmove', move, { passive: false });
+  return () => list.removeEventListener('touchmove', move);
+}
 
 function optionText(option: HTMLElement | null) {
   // Moving part of a label into its description can leave the combined text unchanged.
@@ -130,6 +154,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
   const lastCoordinateRef = useRef<number | null>(null);
   const lastDirectionRef = useRef<-1 | 0 | 1>(0);
   const dragOriginRef = useRef<{
+    releaseTouchGuard?: () => void;
     layout: RelativeBoxLayout;
     boxes: ReturnType<typeof optionBox>[];
     texts: ReturnType<typeof optionText>[];
@@ -237,6 +262,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     activePointerIdRef.current = null;
     initialCoordinateRef.current = null;
     initialIndexRef.current = -1;
+    dragOriginRef.current?.releaseTouchGuard?.();
     dragOriginRef.current = null;
     lastCoordinateRef.current = null;
     lastDirectionRef.current = 0;
@@ -320,6 +346,10 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
       if (disabled || !draggable || event.button !== 0) {
         return;
       }
+      if (activePointerIdRef.current !== null) {
+        if (event.pointerType === 'touch') cancelDrag();
+        return;
+      }
 
       const target = event.target as HTMLElement | null;
       const optionElement = target?.closest<HTMLLabelElement>('.rsc-option');
@@ -393,6 +423,10 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
         : pointerCoordinate;
       lastCoordinateRef.current = initialCoordinateRef.current;
       dragOriginRef.current = {
+        releaseTouchGuard:
+          event.pointerType === 'touch' && isListScrollable(event.currentTarget, orientation)
+            ? guardTouchDrag(event, orientation)
+            : undefined,
         layout: initialLayout,
         boxes: optionRefs.current.map(optionBox),
         texts: optionRefs.current.map(optionText),
@@ -413,6 +447,7 @@ export function useDragSelection<T extends SegmentedChoiceValue>({
     },
     [
       centerToOption,
+      cancelDrag,
       clearDragReleasedTimeout,
       disabled,
       draggable,
