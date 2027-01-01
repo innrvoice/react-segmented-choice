@@ -6,6 +6,7 @@ import { useObservedMeasurement } from './useObservedMeasurement';
 
 export type TrackLayout =
   | {
+      scrollable?: boolean;
       visible: false;
     }
   | {
@@ -112,7 +113,21 @@ export function useTrackLayout<T extends SegmentedChoiceValue>({
 
   const measure = useCallback(() => {
     if (trackLayout !== 'center-span') {
-      setLayout(current => (current.visible ? getInitialLayout() : current));
+      const list = listRef.current;
+      const horizontal = orientation === 'horizontal';
+      const overflow =
+        list &&
+        (horizontal ? list.scrollWidth > list.clientWidth : list.scrollHeight > list.clientHeight);
+      const scrollable =
+        !!overflow &&
+        ['auto', 'scroll', 'hidden'].includes(
+          getComputedStyle(list)[horizontal ? 'overflowX' : 'overflowY']
+        );
+      setLayout(current =>
+        !current.visible && !!current.scrollable === scrollable
+          ? current
+          : { visible: false, scrollable }
+      );
       return;
     }
 

@@ -275,7 +275,7 @@ Anchors are invisible measurement targets by default. They are useful when an ov
 
 ### `track.layout`
 
-- `"container"`: the track fills the control container.
+- `"container"`: the track fills the control container. When the list scrolls, the bundled skin paints the surface on `.rsc-list` so the background stays in view. Set `--rsc-surface` on the root to theme both cases.
 - `"center-span"`: the track starts at the center of the first option and ends at the center of the last option, using anchors when present.
 
 Use `"container"` for regular pill backgrounds. Use `"center-span"` for rail-like controls where the track should run through option centers instead of filling the whole wrapper.

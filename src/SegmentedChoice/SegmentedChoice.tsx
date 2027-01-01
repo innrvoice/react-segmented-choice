@@ -653,6 +653,11 @@ function InnerSegmentedChoice<T extends SegmentedChoiceValue>(
       data-rsc-option-distribution={optionLayoutConfig.distribution}
       data-rsc-option-sizing={optionLayoutConfig.sizing}
       data-rsc-selection-mode={selectionMode}
+      data-rsc-scrollable-track={
+        trackConfig.layout === 'container' && !trackLayout.visible && trackLayout.scrollable
+          ? 'true'
+          : undefined
+      }
       data-rsc-track-layout={trackConfig.layout}
       data-rsc-track-style={trackConfig.style}
       data-size={size}

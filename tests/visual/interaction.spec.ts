@@ -28,6 +28,43 @@ test('a press keeps a scrolled list in place and selects the visible option', as
   await expect(list).toHaveJSProperty('scrollLeft', offset);
 });
 
+for (const mode of ['ltr', 'rtl', 'vertical'] as const) {
+  test(`the container surface covers the visible list after scrolling in ${mode}`, async ({
+    page,
+  }) => {
+    const vertical = mode === 'vertical';
+    const root = page.getByRole('radiogroup');
+    await root.evaluate((el, rtl) => el.setAttribute('dir', rtl ? 'rtl' : 'ltr'), mode === 'rtl');
+    await setStoryArgs(page, {
+      orientation: vertical ? 'vertical' : 'horizontal',
+      geometry: { optionSize: 72 },
+    });
+    const list = root.locator('.rsc-list');
+    const track = root.locator('.rsc-track');
+    await expect(root.locator('label').first()).toHaveCSS('width', '72px');
+    await expect(root).toHaveAttribute('data-orientation', vertical ? 'vertical' : 'horizontal');
+    const surface = 'rgb(12, 87, 91)';
+    const axis = vertical ? 'height' : 'width';
+    await page.addStyleTag({
+      content: `.rsc-root { --rsc-surface: ${surface}; }
+      .rsc-list { ${axis}: 150px; overflow: auto; }`,
+    });
+    const offset = await list.evaluate((el, mode) => {
+      if (mode === 'vertical') el.scrollTop = el.scrollHeight;
+      else el.scrollLeft = mode === 'rtl' ? -el.scrollWidth : el.scrollWidth;
+      return el.scrollLeft || el.scrollTop;
+    }, mode);
+    expect(Math.abs(offset)).toBeGreaterThan(0);
+    await expect(list).toHaveCSS('background-color', surface);
+    await expect(track).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(track).toHaveCSS('box-shadow', 'none');
+    await page.addStyleTag({ content: `.rsc-list { ${axis}: 400px; }` });
+    await expect(list).toHaveJSProperty(vertical ? 'scrollTop' : 'scrollLeft', 0);
+    await expect(track).toHaveCSS('background-color', surface);
+    await expect(list).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  });
+}
+
 test.describe('touch selection at the scroll boundary', () => {
   test.use({ hasTouch: true });
 

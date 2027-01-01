@@ -134,9 +134,21 @@
   transform: translateX(-50%);
 }
 
-.rsc-root[data-rsc-track-style='surface'][data-unstyled='false'] .rsc-track {
+/* An absolute track scrolls with its options. Paint the surface on the
+   scrollport instead so both rounded ends stay in view without scroll handlers. */
+.rsc-root[data-rsc-track-style='surface'][data-unstyled='false']:where(
+    :not([data-rsc-scrollable-track])
+  )
+  .rsc-track,
+.rsc-root[data-rsc-track-style='surface'][data-unstyled='false']:where([data-rsc-scrollable-track])
+  .rsc-list {
   background: var(--rsc-surface, var(--rsc-bg));
   box-shadow: inset 0 0 0 1px var(--rsc-border-color);
+}
+
+.rsc-root[data-rsc-track-style='surface'][data-unstyled='false']:where([data-rsc-scrollable-track])
+  .rsc-list {
+  border-radius: var(--rsc-border-radius);
 }
 
 .rsc-root[data-rsc-track-style='none'] .rsc-track {
